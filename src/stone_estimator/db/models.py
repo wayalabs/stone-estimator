@@ -156,6 +156,31 @@ class TenantBrandFileRow(Base):
     imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+class ShopUserRow(Base):
+    """A shop login. The password is stored only as a scrypt hash.
+
+    Email is normalized to lowercase and unique across tenants so a sign-in
+    can find the account before the tenant session is bound. ``is_active``
+    false keeps the row and refuses the session.
+    """
+
+    __tablename__ = "shop_users"
+    __table_args__ = (
+        UniqueConstraint("email", name="uq_shop_users_email"),
+        UniqueConstraint("tenant_id", "id", name="uq_shop_users_tenant_id_id"),
+        CheckConstraint("email = lower(email)", name="ck_shop_users_email_lower"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("tenants.id", ondelete="CASCADE"), index=True
+    )
+    email: Mapped[str] = mapped_column(String(320))
+    password_hash: Mapped[str] = mapped_column(String(255))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 class ApiKeyRow(Base):
     """A tenant API key. Only the sha256 of the full key is stored.
 

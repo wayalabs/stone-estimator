@@ -46,7 +46,8 @@ Then open http://127.0.0.1:8000/ for the shop pages, or http://127.0.0.1:8000/do
 |---|---|
 | `GET /` | Product home. No shop name or logo. |
 | `GET` and `POST /estimate` | Stepped inch intake. Loads the price book's sell rate and add-on prices. Prices the job on submit. |
-| `GET /quotes` | Saved quotes for the current API key. View, finalize, or download a PDF. |
+| `GET /login` | Shop sign-in. Accounts are created with the operator CLI, not a public signup form. |
+| `GET /quotes` | Saved quotes for the signed-in shop. View, finalize, or download a PDF. |
 
 Pieces are length × depth in inches. A backsplash is a height in inches; its length is the pieces added together. Exact areas are added, then the total is rounded to the nearest whole square foot (`.5` and above rounds up, `.49` and below rounds down). Deposit rules use that rounded total. The installed price starts at the low end of the material's book band. When supplier lists are on file, choose Good, Better, or Best and that option's sell rate is applied. With no lists, those choices are not shown. Cash or Zelle is the base total. The card fee comes from that price book (the first tenant's book is 3%). Supplier costs and margins are not rendered.
 
@@ -100,7 +101,15 @@ Endpoints:
 - `POST /v1/quotes/{id}/approve`: human approval. A high-severity review flag refuses it.
 - `GET /v1/quotes/{id}/pdf`: an approved quote. `?draft=true` returns a watermarked draft instead.
 
-Quote routes require `X-API-Key`. Create a key (the tenant row must already exist) and copy the one line it prints; it is not stored and is not shown again:
+Quote routes accept a signed shop session cookie or `X-API-Key`. Create a shop user or a key (the tenant row must already exist). The key is printed once and is not stored:
+
+```bash
+python -m stone_estimator.users create --tenant example --email owner@example.com
+python -m stone_estimator.users list --tenant example
+python -m stone_estimator.users disable --tenant example --email owner@example.com
+```
+
+`create` prompts for the password unless `--password` is set. There is no public signup page. Set `STONE_ESTIMATOR_SESSION_SECRET` in production and on Vercel, then run `alembic upgrade head` so the `shop_users` table exists.
 
 ```bash
 python -m stone_estimator.keys create --tenant example --name "estimator laptop"
@@ -173,3 +182,5 @@ Settings are read from environment variables prefixed with `STONE_ESTIMATOR_` (o
 | `STONE_ESTIMATOR_PUBLIC_ESTIMATE_RATE_LIMIT` | `30` | Anonymous estimates per client address per minute, per server process. `0` turns the limit off. Add an edge rate-limit rule on serverless hosts too |
 | `STONE_ESTIMATOR_CLIENT_IP_HEADER` | empty | Header with the real client address behind a trusted proxy (Vercel: `X-Forwarded-For`). Empty uses the socket address. If set and a request lacks it, the request fails with 400 |
 | `STONE_ESTIMATOR_API_KEY` | empty | Optional bootstrap key. Sent by the client as `X-API-Key`. The app stores only the hash |
+| `STONE_ESTIMATOR_SESSION_SECRET` | empty | HMAC secret for the shop session cookie. Required in production and on Vercel |
+| `STONE_ESTIMATOR_LOGIN_RATE_LIMIT` | `10` | Shop sign-in attempts per client address per minute, per server process. `0` turns the limit off |

@@ -115,7 +115,9 @@ def test_estimator_page_renders(client: TestClient) -> None:
     assert 'value="50.00"' in page
     assert "Kitchen sink cutout" in page
     assert "$100.00" in page
-    assert 'type="password"' in page
+    assert 'type="password"' not in page
+    assert "API key" not in page
+    assert "Sign in" in page
     assert "sessionStorage" not in page
     assert "Company price book" not in page
     assert 'id="tenant_id"' not in page
@@ -239,6 +241,7 @@ def test_static_assets_and_script_hide_costs(client: TestClient) -> None:
     assert root.joinpath("templates/estimate.html").is_file()
     assert root.joinpath("templates/quotes.html").is_file()
     assert root.joinpath("templates/quote.html").is_file()
+    assert root.joinpath("templates/login.html").is_file()
     assert root.joinpath("static/app.css").is_file()
     assert root.joinpath("static/estimate.js").is_file()
     assert root.joinpath("static/quotes.js").is_file()
@@ -251,12 +254,15 @@ def test_static_assets_and_script_hide_costs(client: TestClient) -> None:
     assert script.status_code == 200
     assert quotes_script.status_code == 200
     text = script.text
-    assert "sessionStorage" in text
-    assert "X-API-Key" in text
+    assert "sessionStorage" not in text
+    assert "X-API-Key" not in text
+    assert "credentials" in text
+    assert "/login?next=" in text
     assert "rate_cents_per_sq_ft" in text
     assert "writePayload" in text
-    assert "sessionStorage" in quotes_script.text
-    assert "X-API-Key" in quotes_script.text
+    assert "sessionStorage" not in quotes_script.text
+    assert "X-API-Key" not in quotes_script.text
+    assert "credentials" in quotes_script.text
     _assert_no_leaks(quotes_script.text)
     missing_band = text.split("No book price is on file", 1)[1]
     assert 'priceInput.value = ""' in missing_band.split("return;", 1)[0]
@@ -265,19 +271,20 @@ def test_static_assets_and_script_hide_costs(client: TestClient) -> None:
     _assert_no_leaks(css.text)
 
 
-def test_quotes_pages_render(client: TestClient) -> None:
-    listing = client.get("/quotes")
-    assert listing.status_code == 200
-    assert "Saved quotes" in listing.text
-    assert 'href="/quotes"' in listing.text
-    assert 'type="password"' in listing.text
-    assert "internal_breakdown" not in listing.text
-    detail = client.get("/quotes/12")
-    assert detail.status_code == 200
-    assert 'data-quote-id="12"' in detail.text
-    assert "View details" not in detail.text
-    _assert_no_leaks(listing.text)
-    _assert_no_leaks(detail.text)
+def test_quotes_pages_redirect_to_login_when_signed_out(client: TestClient) -> None:
+    listing = client.get("/quotes", follow_redirects=False)
+    assert listing.status_code == 303
+    assert listing.headers["location"].startswith("/login?next=")
+    assert "quotes" in listing.headers["location"]
+    detail = client.get("/quotes/12", follow_redirects=False)
+    assert detail.status_code == 303
+    assert "/login?next=" in detail.headers["location"]
+    login = client.get("/login")
+    assert login.status_code == 200
+    assert "Sign in" in login.text
+    assert 'type="password"' in login.text
+    assert 'type="email"' in login.text
+    _assert_no_leaks(login.text)
 
 
 def test_quote_without_database_is_friendly(

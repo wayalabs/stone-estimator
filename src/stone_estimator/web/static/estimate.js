@@ -395,46 +395,22 @@
   }
 
   function setupQuotes() {
-    var storageKey = "stoneEstimator.apiKey";
-    var keyInput = document.getElementById("api-key");
     var status = document.getElementById("quote-status");
     var actions = document.getElementById("quote-actions");
-    if (!keyInput || !status || !actions) return;
+    var saveButton = document.getElementById("save-quote");
+    if (!status || !actions) return;
+    if (!saveButton || saveButton.tagName === "A") return;
 
     var quoteId = null;
     var approved = false;
-
-    try {
-      var saved = sessionStorage.getItem(storageKey);
-      if (saved) keyInput.value = saved;
-    } catch (err) {
-      /* sessionStorage can be blocked. The key is simply not restored. */
-    }
-
-    function remember() {
-      var value = keyInput.value.trim();
-      try {
-        if (value) sessionStorage.setItem(storageKey, value);
-        else sessionStorage.removeItem(storageKey);
-      } catch (err) {
-        /* ignore */
-      }
-    }
 
     function say(message, isError) {
       status.textContent = message;
       status.className = isError ? "is-error" : "";
     }
 
-    function keyOrWarn() {
-      remember();
-      var value = keyInput.value.trim();
-      if (!value) {
-        say("Enter the API key for this price book.", true);
-        keyInput.focus();
-        return "";
-      }
-      return value;
+    function goToLogin() {
+      window.location.href = "/login?next=/estimate";
     }
 
     function placeholdersLeft(body) {
@@ -471,19 +447,22 @@
     }
 
     async function callApi(path, options) {
-      var key = keyOrWarn();
-      if (!key) return null;
-      var headers = { "X-API-Key": key };
+      var headers = {};
       if (options.body) headers["Content-Type"] = "application/json";
       var response;
       try {
         response = await fetch(path, {
           method: options.method,
           headers: headers,
+          credentials: "same-origin",
           body: options.body ? JSON.stringify(options.body) : undefined,
         });
       } catch (err) {
         say("The network request failed. Try again.", true);
+        return null;
+      }
+      if (response.status === 401) {
+        goToLogin();
         return null;
       }
       if (!response.ok) {
@@ -493,15 +472,7 @@
       return response;
     }
 
-    document.getElementById("forget-key").addEventListener("click", function () {
-      keyInput.value = "";
-      remember();
-      say("The key was cleared from this tab.");
-    });
-
-    keyInput.addEventListener("change", remember);
-
-    document.getElementById("save-quote").addEventListener("click", async function () {
+    saveButton.addEventListener("click", async function () {
       if (!validateCustomer()) {
         say("Add the customer name, project, and address to save this quote.", true);
         return;

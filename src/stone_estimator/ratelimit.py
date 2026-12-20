@@ -56,6 +56,7 @@ class SlidingWindowLimiter:
 
 
 _limiter: SlidingWindowLimiter | None = None
+_login_limiter: SlidingWindowLimiter | None = None
 
 
 def get_limiter(limit: int) -> SlidingWindowLimiter:
@@ -65,9 +66,17 @@ def get_limiter(limit: int) -> SlidingWindowLimiter:
     return _limiter
 
 
+def get_login_limiter(limit: int) -> SlidingWindowLimiter:
+    global _login_limiter
+    if _login_limiter is None or _login_limiter.limit != limit:
+        _login_limiter = SlidingWindowLimiter(limit)
+    return _login_limiter
+
+
 def reset_limiter() -> None:
-    global _limiter
+    global _limiter, _login_limiter
     _limiter = None
+    _login_limiter = None
 
 
 def client_address(request: Request, settings: Settings) -> str:
@@ -94,5 +103,19 @@ def enforce_public_rate_limit(request: Request, settings: Settings) -> None:
         raise HTTPException(
             status_code=429,
             detail="Too many estimates from this address. Try again in a minute.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
+def enforce_login_rate_limit(request: Request, settings: Settings) -> None:
+    """Raise 429 when this client is over the shop sign-in limit."""
+    limit = settings.login_rate_limit
+    if limit <= 0:
+        return
+    retry_after = get_login_limiter(limit).hit(client_address(request, settings))
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many sign-in attempts from this address. Try again in a minute.",
             headers={"Retry-After": str(retry_after)},
         )

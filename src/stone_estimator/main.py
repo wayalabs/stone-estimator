@@ -28,8 +28,8 @@ async def _lifespan(_app: FastAPI):
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(title=settings.app_name, version=__version__, lifespan=_lifespan)
-    # Quote routes depend on require_api_key, which binds app.tenant_id from the
-    # key. /health and /v1/estimate/check do not open a session.
+    # Quote routes accept a shop session cookie or X-API-Key and bind
+    # app.tenant_id from that credential. /health and /v1/estimate/check do not.
     app.state.get_db = get_db
 
     @app.get("/health", response_model=HealthResponse, tags=["system"])

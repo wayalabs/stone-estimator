@@ -207,7 +207,7 @@ def seed(pg: Postgres) -> Iterator[Seed]:
     with pg.admin.begin() as conn:
         conn.execute(
             text(
-                "TRUNCATE api_keys, quotes, customers, tenant_pricebooks, "
+                "TRUNCATE shop_users, api_keys, quotes, customers, tenant_pricebooks, "
                 "tenant_brand_files, tenants RESTART IDENTITY CASCADE"
             )
         )
@@ -529,6 +529,7 @@ def test_force_rls_applies_to_non_superuser_owner(pg: Postgres, seed: Seed) -> N
         "api_keys",
         "customers",
         "quotes",
+        "shop_users",
         "supplier_catalogs",
         "tenant_brand_files",
         "tenant_pricebooks",
@@ -688,6 +689,7 @@ def test_alembic_downgrade_removes_policies_and_upgrade_restores_them(pg: Postgr
         "api_keys",
         "customers",
         "quotes",
+        "shop_users",
         "supplier_catalogs",
         "tenant_brand_files",
         "tenant_pricebooks",
@@ -702,6 +704,7 @@ def test_alembic_downgrade_removes_policies_and_upgrade_restores_them(pg: Postgr
         assert "supplier_catalogs" not in tables
         assert "tenant_pricebooks" not in tables
         assert "tenant_brand_files" not in tables
+        assert "shop_users" not in tables
         command.downgrade(pg.alembic, "base")
         assert set(inspect(pg.admin).get_table_names()) <= {"alembic_version"}
     finally:
@@ -710,6 +713,7 @@ def test_alembic_downgrade_removes_policies_and_upgrade_restores_them(pg: Postgr
         "api_keys",
         "customers",
         "quotes",
+        "shop_users",
         "supplier_catalogs",
         "tenant_brand_files",
         "tenant_pricebooks",
