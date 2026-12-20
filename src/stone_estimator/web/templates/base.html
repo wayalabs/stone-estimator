@@ -21,11 +21,10 @@
         </svg>
         <span>{{ app_name }}</span>
       </a>
-      {% if on_estimate %}
-      <a class="nav-link" href="/">Home</a>
-      {% else %}
-      <a class="button button-small" href="/estimate">Estimate</a>
-      {% endif %}
+      <nav class="site-nav" aria-label="Primary">
+        <a class="nav-link{% if on_estimate %} is-current{% endif %}" href="/estimate"{% if on_estimate %} aria-current="page"{% endif %}>Estimate</a>
+        <a class="nav-link{% if on_quotes %} is-current{% endif %}" href="/quotes"{% if on_quotes %} aria-current="page"{% endif %}>Quotes</a>
+      </nav>
     </div>
   </header>
   <main id="main">

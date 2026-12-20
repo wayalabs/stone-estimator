@@ -1,99 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Estimate · {{ app_name }}{% endblock %}
 {% block content %}
-  <div class="wrap estimate">
-    {% if result %}
-    <section class="result" aria-labelledby="result-heading">
-      <p class="eyebrow">{{ result.stage }} · {% if result.sq_ft %}about {{ result.sq_ft }} sq ft{% else %}size pending{% endif %}</p>
-      <h1 id="result-heading" tabindex="-1">Budget options</h1>
-      <p class="disclaimer">{{ result.disclaimer }}</p>
-      {% if result.blocks_approval %}
-      <p class="banner" role="status">This estimate can't be finalized until the review items below are resolved.</p>
-      {% endif %}
-      {% if result.needs_review %}
-      <section class="review" aria-labelledby="needs-review-heading">
-        <h2 id="needs-review-heading">Needs review</h2>
-        <ul>
-          {% for flag in result.needs_review %}
-          <li>{{ flag.message }}</li>
-          {% endfor %}
-        </ul>
-      </section>
-      {% endif %}
-      {% if result.empty_options %}
-      <p class="empty-options">No supplier lists are on file, so good, better, and best are not available. The total uses the book price.</p>
-      {% else %}
-      <p class="card-note">Choose a budget. Cash or Zelle is the base total. A card payment adds the fee shown on each option.</p>
-      <p id="tier-choice" class="hint" role="status"></p>
-      <div class="options">
-        {% for option in result.options %}
-        <button type="button" class="option option-{{ option.tier }}" data-tier="{{ option.tier }}" data-tier-label="{{ option.tier_label }}" data-rate="{{ option.installed_rate }}" data-color="{{ option.example_color or '' }}" data-total="{{ option.total }}" aria-pressed="false">
-          <p class="tier">{{ option.tier_label }}</p>
-          <p class="price">{{ option.total }}</p>
-          {% if option.example_color %}<p class="color">{{ option.example_color }}</p>{% endif %}
-          <p class="meta">{{ option.supplier }}{% if option.list_name %} · {{ option.list_name }}{% endif %}{% if option.page_number %} · page {{ option.page_number }}{% endif %} · {{ option.effective_date }}</p>
-          {% if option.stale %}<p class="stale">This supplier list is old. Confirm the price before you send a quote.</p>{% endif %}
-          <p>Cash or Zelle {{ option.cash_total }}</p>
-          {% if option.card_fee %}
-          <p>Card fee {{ option.card_fee }} · card total {{ option.card_total }}</p>
-          {% endif %}
-          {% if option.deposit %}
-          <h3>Deposit split</h3>
-          <ul class="money-list">
-            {% for row in option.deposit %}
-            <li><span>{{ row.label }}</span><span>{{ row.amount }}</span></li>
-            {% endfor %}
-          </ul>
-          {% endif %}
-          {% if option.also_available %}
-          <p class="meta">Also available: {{ option.also_available | join(", ") }}</p>
-          {% endif %}
-        </button>
-        {% endfor %}
-      </div>
-      {% endif %}
-      {% if result.total %}
-      <section class="firm" aria-labelledby="firm-heading">
-        <h2 id="firm-heading">Firm total</h2>
-        <p class="price">{{ result.total }}</p>
-        {% if result.material %}<p class="meta">{{ result.material }}</p>{% endif %}
-        {% if result.lines %}
-        <ul class="money-list">
-          {% for line in result.lines %}
-          <li><span>{{ line.description }}</span><span>{{ line.amount }}</span></li>
-          {% endfor %}
-        </ul>
-        {% endif %}
-        {% if result.deposit %}
-        <h3>Deposit split</h3>
-        <ul class="money-list">
-          {% for row in result.deposit %}
-          <li><span>{{ row.label }}</span><span>{{ row.amount }}</span></li>
-          {% endfor %}
-        </ul>
-        {% endif %}
-        {% if result.card_fee %}
-        <p>Cash or Zelle is {{ result.total }}. A card payment adds {{ result.card_fee }} (card total {{ result.card_total }}).</p>
-        {% endif %}
-        {% if result.tax_note %}<p>{{ result.tax_note }}</p>{% endif %}
-      </section>
-      {% endif %}
-      {% if result.notes %}
-      <section aria-labelledby="notes-heading">
-        <h2 id="notes-heading">Notes</h2>
-        <ul>
-          {% for flag in result.notes %}
-          <li>{{ flag.message }}</li>
-          {% endfor %}
-        </ul>
-      </section>
-      {% endif %}
-    </section>
-    {% else %}
-    <p class="eyebrow">Preliminary</p>
-    <h1>Estimate a countertop</h1>
-    <p class="lede">Enter each piece in inches. Square feet, the book price, the deposit split, and the card fee are calculated for you.</p>
-    {% endif %}
+  <div class="wrap estimate" data-estimate-root data-has-result="{{ '1' if result else '0' }}" data-has-errors="{{ '1' if errors else '0' }}">
+    <ol class="wizard-progress" id="wizard-progress" aria-label="Estimate steps">
+      <li data-progress="1"><span>1</span> <span class="progress-label">Pieces</span></li>
+      <li data-progress="2"><span>2</span> <span class="progress-label">Material</span></li>
+      <li data-progress="3"><span>3</span> <span class="progress-label">Estimate</span></li>
+      <li data-progress="4"><span>4</span> <span class="progress-label">Save</span></li>
+    </ol>
 
     {% if errors %}
     <div class="errors" role="alert" tabindex="-1">
@@ -106,135 +20,254 @@
     </div>
     {% endif %}
 
-    <form class="job-form" method="post" action="/estimate">
-      <fieldset>
-        <legend>Price book</legend>
-        <label for="tenant_id">Company price book</label>
-        <select id="tenant_id" name="tenant_id">
-          {% for book_id in price_books %}
-          <option value="{{ book_id }}" {% if values.tenant_id == book_id %}selected{% endif %}>{{ book_id }}</option>
-          {% endfor %}
-          {% if values.tenant_id not in price_books %}
-          <option value="{{ values.tenant_id }}" selected>{{ values.tenant_id }}</option>
-          {% endif %}
-        </select>
-        {% if price_list_id %}
-        <p class="hint">Price list {{ price_list_id }} is in effect today.</p>
-        {% endif %}
-        <p class="book-price" id="book-price">
-          {% for price in book_prices %}
-            {% if price.category == values.material_category %}
-              {% if price.min and price.max %}
-              Book price for {{ price.label }}: ${{ price.min }}–${{ price.max }} per sq ft{% if price.thickness %} ({{ price.thickness }}){% endif %}.
-              {% else %}
-              No book price is on file for {{ price.label }}.
-              {% endif %}
-            {% endif %}
-          {% endfor %}
-        </p>
-      </fieldset>
+    <form class="job-form" id="estimate-form" method="post" action="/estimate">
+      <input type="hidden" name="tenant_id" value="{{ values.tenant_id }}">
+      <input type="hidden" name="area" value="{{ values.area }}">
 
-      <fieldset>
-        <legend>Pieces, in inches</legend>
-        <p class="hint">Length × depth for each piece. A standard counter is 25.5 inches deep. The areas are added, then the total is rounded to the nearest square foot (.5 and above rounds up).</p>
-        <div id="piece-list">
-          {% for piece in pieces %}
-          <div class="piece" data-piece>
-            <label>Name <span class="optional">optional</span>
-              <input name="piece_label" autocomplete="off" value="{{ piece.label }}" maxlength="200" placeholder="Island">
-            </label>
-            <div class="pair">
-              <label>Length (in)
-                <input name="piece_length_in" inputmode="decimal" autocomplete="off" value="{{ piece.length_in }}" placeholder="120">
+      <section class="step{% if not result %} is-active{% endif %}" data-step="1" aria-labelledby="step-pieces-heading">
+        <p class="eyebrow">Step 1 of 4</p>
+        <h1 id="step-pieces-heading" tabindex="-1">Pieces and size</h1>
+        <p class="lede">Enter each piece in inches. Square feet are calculated for you.</p>
+        <fieldset>
+          <legend>Pieces, in inches</legend>
+          <p class="hint">Length × depth for each piece. A standard counter is 25.5 inches deep. The areas are added, then the total is rounded to the nearest square foot (.5 and above rounds up).</p>
+          <div id="piece-list">
+            {% for piece in pieces %}
+            <div class="piece" data-piece>
+              <label>Name <span class="optional">optional</span>
+                <input name="piece_label" autocomplete="off" value="{{ piece.label }}" maxlength="200" placeholder="Island">
               </label>
-              <label>Depth (in)
-                <input name="piece_depth_in" inputmode="decimal" autocomplete="off" value="{{ piece.depth_in }}" placeholder="25.5">
-              </label>
+              <div class="pair">
+                <label>Length (in)
+                  <input name="piece_length_in" inputmode="decimal" autocomplete="off" value="{{ piece.length_in }}" placeholder="120">
+                </label>
+                <label>Depth (in)
+                  <input name="piece_depth_in" inputmode="decimal" autocomplete="off" value="{{ piece.depth_in }}" placeholder="25.5">
+                </label>
+              </div>
+              <button class="button button-quiet remove-piece" type="button" data-remove-piece>Remove piece</button>
             </div>
-            <button class="button button-quiet remove-piece" type="button" data-remove-piece>Remove piece</button>
+            {% endfor %}
           </div>
-          {% endfor %}
+          <button class="button" id="add-piece" type="button">Add a piece</button>
+          <label for="backsplash_height_in">Backsplash height (in)</label>
+          <input id="backsplash_height_in" name="backsplash_height_in" inputmode="decimal" autocomplete="off" value="{{ values.backsplash_height_in }}" placeholder="0">
+          <p class="hint">0 means no backsplash. The length is the pieces added together. 4 inches is a short splash.</p>
+          <p class="size-note" id="size-note">{{ size_note or "Enter length and depth in inches. Square feet are calculated for you." }}</p>
+        </fieldset>
+        <div class="wizard-nav">
+          <button class="button button-primary" type="button" data-next-step>Continue to material</button>
         </div>
-        <button class="button" id="add-piece" type="button">Add a piece</button>
-        <label for="backsplash_height_in">Backsplash height (in)</label>
-        <input id="backsplash_height_in" name="backsplash_height_in" inputmode="decimal" autocomplete="off" value="{{ values.backsplash_height_in }}" placeholder="0">
-        <p class="hint">0 means no backsplash. The length is the pieces added together. 4 inches is a short splash.</p>
-        <label for="area">Area</label>
-        <input id="area" name="area" autocomplete="off" value="{{ values.area }}" maxlength="200">
-        <p class="size-note" id="size-note">{{ size_note or "Enter length and depth in inches. Square feet are calculated for you." }}</p>
-      </fieldset>
+      </section>
 
-      <fieldset>
-        <legend>Material</legend>
-        <label for="material_category">Type</label>
-        <select id="material_category" name="material_category">
-          {% for value, label in [("quartz", "Quartz"), ("granite", "Granite"), ("quartzite", "Quartzite"), ("marble", "Marble")] %}
-          <option value="{{ value }}" {% if values.material_category == value %}selected{% endif %}>{{ label }}</option>
-          {% endfor %}
-        </select>
-        <label for="material_name">Color or name <span class="optional">optional</span></label>
-        <input id="material_name" name="material_name" autocomplete="off" value="{{ values.material_name }}" maxlength="200" placeholder="Carrara look">
-        <p class="hint">A Corian spec is quoted as Carrara-look quartz.</p>
-        <p class="hint" id="thickness-label">Thickness</p>
-        <div class="segment" role="radiogroup" aria-labelledby="thickness-label">
-          {% for value, label in [("2cm", "2 cm"), ("3cm", "3 cm")] %}
-          <label><input type="radio" name="thickness" value="{{ value }}" {% if values.thickness == value %}checked{% endif %}> {{ label }}</label>
-          {% endfor %}
+      <section class="step" data-step="2" aria-labelledby="step-material-heading">
+        <p class="eyebrow">Step 2 of 4</p>
+        <h1 id="step-material-heading" tabindex="-1">Material and extras</h1>
+        <p class="lede">Choose the stone, the installed rate, and any cutouts or extras.</p>
+        <fieldset>
+          <legend>Material</legend>
+          <label for="material_category">Type</label>
+          <select id="material_category" name="material_category">
+            {% for value, label in [("quartz", "Quartz"), ("granite", "Granite"), ("quartzite", "Quartzite"), ("marble", "Marble")] %}
+            <option value="{{ value }}" {% if values.material_category == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <label for="material_name">Color or name <span class="optional">optional</span></label>
+          <input id="material_name" name="material_name" autocomplete="off" value="{{ values.material_name }}" maxlength="200" placeholder="Carrara look">
+          <p class="hint">A Corian spec is quoted as Carrara-look quartz.</p>
+          <p class="hint" id="thickness-label">Thickness</p>
+          <div class="segment" role="radiogroup" aria-labelledby="thickness-label">
+            {% for value, label in [("2cm", "2 cm"), ("3cm", "3 cm")] %}
+            <label><input type="radio" name="thickness" value="{{ value }}" {% if values.thickness == value %}checked{% endif %}> {{ label }}</label>
+            {% endfor %}
+          </div>
+          <p class="book-price" id="book-price">
+            {% for price in book_prices %}
+              {% if price.category == values.material_category %}
+                {% if price.min and price.max %}
+                Book price for {{ price.label }}: ${{ price.min }}–${{ price.max }} per sq ft{% if price.thickness %} ({{ price.thickness }}){% endif %}.
+                {% else %}
+                No book price is on file for {{ price.label }}.
+                {% endif %}
+              {% endif %}
+            {% endfor %}
+          </p>
+          <label for="installed_price">Installed price per sq ft</label>
+          <input id="installed_price" name="installed_price" inputmode="decimal" autocomplete="off" value="{{ values.installed_price }}" placeholder="65.00" {% if price_filled %}data-book-filled="1" data-book-value="{{ values.installed_price }}"{% endif %}>
+          <p class="hint">Filled from the low end of the book price. Change it to the rate you would quote, or clear it for a supplier ballpark only.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Job</legend>
+          <label for="job_type">Job type</label>
+          <select id="job_type" name="job_type">
+            {% for value, label in [("countertops", "Countertops"), ("bathroom", "Bathroom")] %}
+            <option value="{{ value }}" {% if values.job_type == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <p class="hint" id="type-label">Customer type</p>
+          <div class="segment segment-3" role="radiogroup" aria-labelledby="type-label">
+            {% for value, label in [("homeowner", "Homeowner"), ("contractor", "Contractor"), ("business", "Business")] %}
+            <label><input type="radio" name="customer_type" value="{{ value }}" {% if values.customer_type == value %}checked{% endif %}> {{ label }}</label>
+            {% endfor %}
+          </div>
+          <p class="hint" id="relationship-label">New or repeat</p>
+          <div class="segment" role="radiogroup" aria-labelledby="relationship-label">
+            {% for value, label in [("new", "New"), ("repeat", "Repeat")] %}
+            <label><input type="radio" name="customer_relationship" value="{{ value }}" {% if values.customer_relationship == value %}checked{% endif %}> {{ label }}</label>
+            {% endfor %}
+          </div>
+          <p class="hint">10 sq ft or less is paid in full. A repeat customer is 50/50. A new contractor, or a larger job, is 60/40.</p>
+          <label for="project_state">State <span class="optional">optional</span></label>
+          <input id="project_state" name="project_state" maxlength="2" autocapitalize="characters" autocomplete="address-level1" value="{{ values.project_state }}" placeholder="OH">
+        </fieldset>
+
+        <fieldset>
+          <legend>Edges, sinks, and extras</legend>
+          {% if addons %}
+          <ul class="extras">
+            {% for addon in addons %}
+            <li>
+              <label for="addon_{{ addon.code }}">{{ addon.description }} <span class="addon-price">{{ addon.unit_price }}</span></label>
+              <input id="addon_{{ addon.code }}" name="addon_{{ addon.code }}" type="number" inputmode="numeric" min="0" max="1000" step="1" value="{{ addon.quantity }}" aria-label="{{ addon.description }} quantity">
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="hint">This price book has no extras on file.</p>
+          {% endif %}
+        </fieldset>
+        <div class="wizard-nav">
+          <button class="button" type="button" data-prev-step>Back</button>
+          <button class="button button-primary" type="submit">See estimate</button>
         </div>
-        <label for="installed_price">Installed price per sq ft</label>
-        <input id="installed_price" name="installed_price" inputmode="decimal" autocomplete="off" value="{{ values.installed_price }}" placeholder="65.00" {% if price_filled %}data-book-filled="1" data-book-value="{{ values.installed_price }}"{% endif %}>
-        <p class="hint">Filled from the low end of the book price. Change it to the rate you would quote, or clear it for a supplier ballpark only.</p>
-      </fieldset>
+        <button class="button button-primary no-js-submit" type="submit">See estimate</button>
+      </section>
 
-      <fieldset>
-        <legend>Customer</legend>
-        <p class="hint">10 sq ft or less is paid in full. A repeat customer is 50/50. A new contractor, or a larger job, is 60/40. Cash or Zelle is the base price. A card paid through a Stripe link adds the book’s card fee.</p>
-        <p class="hint" id="type-label">Customer type</p>
-        <div class="segment segment-3" role="radiogroup" aria-labelledby="type-label">
-          {% for value, label in [("homeowner", "Homeowner"), ("contractor", "Contractor"), ("business", "Business")] %}
-          <label><input type="radio" name="customer_type" value="{{ value }}" {% if values.customer_type == value %}checked{% endif %}> {{ label }}</label>
-          {% endfor %}
-        </div>
-        <p class="hint" id="relationship-label">New or repeat</p>
-        <div class="segment" role="radiogroup" aria-labelledby="relationship-label">
-          {% for value, label in [("new", "New"), ("repeat", "Repeat")] %}
-          <label><input type="radio" name="customer_relationship" value="{{ value }}" {% if values.customer_relationship == value %}checked{% endif %}> {{ label }}</label>
-          {% endfor %}
-        </div>
-        <label for="customer_name">Customer name <span class="optional">for the quote</span></label>
-        <input id="customer_name" name="customer_name" autocomplete="name" value="{{ values.customer_name }}" maxlength="200">
-        <label for="job_type">Job type</label>
-        <select id="job_type" name="job_type">
-          {% for value, label in [("countertops", "Countertops"), ("bathroom", "Bathroom"), ("flooring", "Flooring"), ("general_remodel", "General remodel"), ("house_modification", "House modification")] %}
-          <option value="{{ value }}" {% if values.job_type == value %}selected{% endif %}>{{ label }}</option>
-          {% endfor %}
-        </select>
-        <label for="project_name">Project</label>
-        <input id="project_name" name="project_name" autocomplete="off" value="{{ values.project_name }}" maxlength="200">
-        <label for="project_address">Project address</label>
-        <input id="project_address" name="project_address" autocomplete="street-address" value="{{ values.project_address }}" maxlength="200">
-        <label for="project_state">State <span class="optional">optional</span></label>
-        <input id="project_state" name="project_state" maxlength="2" autocapitalize="characters" autocomplete="address-level1" value="{{ values.project_state }}" placeholder="OH">
-      </fieldset>
-
-      <fieldset>
-        <legend>Edges, sinks, and extras</legend>
-        {% if addons %}
-        <ul class="extras">
-          {% for addon in addons %}
-          <li>
-            <label for="addon_{{ addon.code }}">{{ addon.description }} <span class="addon-price">{{ addon.unit_price }}</span></label>
-            <input id="addon_{{ addon.code }}" name="addon_{{ addon.code }}" type="number" inputmode="numeric" min="0" max="1000" step="1" value="{{ addon.quantity }}" aria-label="{{ addon.description }} quantity">
-          </li>
-          {% endfor %}
-        </ul>
-        {% else %}
-        <p class="hint">This price book has no extras on file.</p>
-        {% endif %}
-      </fieldset>
-
-      <button class="button button-primary" type="submit">See budget options</button>
+      <section class="step" data-step="4" aria-labelledby="step-save-heading">
+        <p class="eyebrow">Step 4 of 4</p>
+        <h1 id="step-save-heading" tabindex="-1">Customer and save</h1>
+        <p class="lede">Add the customer details, then save the quote.</p>
+        <fieldset>
+          <legend>Customer</legend>
+          <label for="customer_name">Customer name</label>
+          <input id="customer_name" name="customer_name" autocomplete="name" value="{{ values.customer_name }}" maxlength="200">
+          <p class="field-error" id="customer_name_error" hidden></p>
+          <label for="project_name">Project</label>
+          <input id="project_name" name="project_name" autocomplete="off" value="{{ values.project_name }}" maxlength="200">
+          <p class="field-error" id="project_name_error" hidden></p>
+          <label for="project_address">Project address</label>
+          <input id="project_address" name="project_address" autocomplete="street-address" value="{{ values.project_address }}" maxlength="200">
+          <p class="field-error" id="project_address_error" hidden></p>
+        </fieldset>
+      </section>
     </form>
+
+    <section class="step result-step{% if result %} is-active{% endif %}" data-step="3" aria-labelledby="result-heading">
+      {% if result %}
+      <section class="result" aria-labelledby="result-heading">
+        <p class="eyebrow">Step 3 of 4 · {{ result.stage }}{% if result.sq_ft %} · about {{ result.sq_ft }} sq ft{% endif %}</p>
+        <h1 id="result-heading" tabindex="-1">Your estimate</h1>
+        <p class="disclaimer">{{ result.disclaimer }}</p>
+        {% if result.blocks_approval %}
+        <p class="banner" role="status">This estimate can't be finalized until the review items below are resolved.</p>
+        {% endif %}
+        {% if result.needs_review %}
+        <section class="review" aria-labelledby="needs-review-heading">
+          <h2 id="needs-review-heading">Needs review</h2>
+          <ul>
+            {% for flag in result.needs_review %}
+            <li>{{ flag.message }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+        {% endif %}
+
+        {% if result.total %}
+        <section class="firm" aria-labelledby="firm-heading">
+          <h2 id="firm-heading">Firm total</h2>
+          <p class="price" id="firm-total">{{ result.total }}</p>
+          {% if result.material %}<p class="meta" id="firm-material">{{ result.material }}</p>{% endif %}
+          {% if result.lines %}
+          <ul class="money-list" id="firm-lines">
+            {% for line in result.lines %}
+            <li><span>{{ line.description }}</span><span>{{ line.amount }}</span></li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+          <div id="firm-deposit-wrap"{% if not result.deposit %} hidden{% endif %}>
+            <h3>Deposit</h3>
+            <ul class="money-list" id="firm-deposit">
+              {% for row in result.deposit %}
+              <li><span>{{ row.label }}</span><span>{{ row.amount }}</span></li>
+              {% endfor %}
+            </ul>
+          </div>
+          <p id="firm-card"{% if not result.card_fee %} hidden{% endif %}>
+            {% if result.card_fee %}
+            Cash or Zelle is {{ result.total }}. A card payment adds {{ result.card_fee }} (card total {{ result.card_total }}).
+            {% endif %}
+          </p>
+          {% if result.tax_note %}<p>{{ result.tax_note }}</p>{% endif %}
+        </section>
+        {% endif %}
+
+        {% if result.empty_options %}
+        <p class="empty-options">Good, better, and best options appear when supplier lists are on file. This total uses the book price.</p>
+        {% else %}
+        <p class="card-note">Choose a budget. The firm total updates to that option. Cash or Zelle is the base total. A card payment adds the fee shown.</p>
+        <p id="tier-choice" class="hint" role="status"></p>
+        <div class="options">
+          {% for option in result.options %}
+          <button type="button" class="option option-{{ option.tier }}" data-tier="{{ option.tier }}" data-tier-label="{{ option.tier_label }}" data-rate="{{ option.installed_rate }}" data-rate-cents="{{ option.installed_rate_cents or '' }}" data-color="{{ option.example_color or '' }}" data-total="{{ option.total }}" data-total-cents="{{ option.total_cents }}" data-cash-total="{{ option.cash_total }}" data-card-fee="{{ option.card_fee or '' }}" data-card-total="{{ option.card_total or '' }}" data-deposit="{{ option.deposit | tojson | forceescape }}" aria-pressed="false">
+            <p class="tier">{{ option.tier_label }}</p>
+            <p class="price">{{ option.total }}</p>
+            {% if option.example_color %}<p class="color">{{ option.example_color }}</p>{% endif %}
+            {% if option.stale %}<p class="stale">This price list is old. Confirm the price before you send a quote.</p>{% endif %}
+            <p>Cash or Zelle {{ option.cash_total }}</p>
+            {% if option.card_fee %}
+            <p>Card fee {{ option.card_fee }} · card total {{ option.card_total }}</p>
+            {% endif %}
+            {% if option.deposit %}
+            <h3>Deposit</h3>
+            <ul class="money-list">
+              {% for row in option.deposit %}
+              <li><span>{{ row.label }}</span><span>{{ row.amount }}</span></li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+            {% if option.also_available %}
+            <p class="meta">Also available: {{ option.also_available | join(", ") }}</p>
+            {% endif %}
+          </button>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if result.notes %}
+        <section aria-labelledby="notes-heading">
+          <h2 id="notes-heading">Notes</h2>
+          <ul>
+            {% for flag in result.notes %}
+            <li>{{ flag.message }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+        {% endif %}
+      </section>
+      <div class="wizard-nav">
+        <button class="button" type="button" data-edit-job>Edit job</button>
+        <button class="button button-primary" type="button" data-next-step>Continue to save</button>
+      </div>
+      {% else %}
+      <p class="eyebrow">Step 3 of 4</p>
+      <h1 id="result-heading" tabindex="-1">Your estimate</h1>
+      <p class="lede">Run the estimate to see the total.</p>
+      <div class="wizard-nav">
+        <button class="button" type="button" data-prev-step>Back</button>
+      </div>
+      {% endif %}
+    </section>
 
     <template id="piece-template">
       <div class="piece" data-piece>
@@ -253,22 +286,24 @@
       </div>
     </template>
 
-    <section class="save" id="quote-actions" aria-labelledby="save-heading"
+    <section class="save step" id="quote-actions" data-step-panel="4" aria-labelledby="save-heading"
       data-placeholder-name="{{ placeholders.name }}"
       data-placeholder-project="{{ placeholders.project }}"
       data-placeholder-address="{{ placeholders.address }}">
-      <h2 id="save-heading">Save, finalize, download</h2>
-      <p>Saving and the PDF need the API key for this price book. The key stays in this browser tab and is sent only as a request header. It is not stored on the server and it is not written into the page.</p>
+      <h2 id="save-heading">Save quote</h2>
+      <p>Saving and the PDF need the API key for this price book. The key stays in this browser tab and is sent only as a request header.</p>
       <noscript><p>Adding pieces and saving a quote need JavaScript. One piece can still be priced without it.</p></noscript>
       <label for="api-key">API key</label>
       <input id="api-key" type="password" autocomplete="off" spellcheck="false" autocapitalize="off">
       <div class="action-row">
+        <button class="button" id="back-to-estimate" type="button">Back to estimate</button>
         <button class="button button-primary" id="save-quote" type="button">Save quote</button>
         <button class="button" id="finalize-quote" type="button">Finalize</button>
         <button class="button" id="download-pdf" type="button">Download PDF</button>
         <button class="button button-quiet" id="forget-key" type="button">Forget key</button>
       </div>
       <p id="quote-status" role="status" aria-live="polite"></p>
+      <p class="saved-link" id="saved-quote-link" hidden><a href="/quotes">View saved quotes</a></p>
     </section>
     <script type="application/json" id="book-prices">{{ book_prices | tojson }}</script>
     {% if request_payload %}

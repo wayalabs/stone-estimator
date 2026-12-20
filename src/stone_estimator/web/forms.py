@@ -53,6 +53,9 @@ _MATERIAL_LABELS = {
     MaterialCategory.MARBLE: "Marble",
 }
 _THICKNESS = ("2cm", "3cm")
+# The estimator UI is stone-only. The API and database still accept the other trades.
+STONE_JOB_TYPES = (JobType.COUNTERTOPS, JobType.BATHROOM)
+_STONE_JOB_TYPE_VALUES = {item.value for item in STONE_JOB_TYPES}
 _TEXT_LIMIT = 200
 _MAX_MEASURE = Decimal("1000000")
 _MAX_PRICE_CENTS = 1_000_000  # $10,000 per sq ft
@@ -442,7 +445,7 @@ def prepare_form(
         _limited(values[key], label, errors)
     _choice(values["material_category"], {item.value for item in _MATERIALS}, "material", errors)
     _choice(values["thickness"], set(_THICKNESS), "thickness", errors)
-    _choice(values["job_type"], {item.value for item in JobType}, "job type", errors)
+    _choice(values["job_type"], _STONE_JOB_TYPE_VALUES, "job type", errors)
     _choice(
         values["customer_type"],
         {item.value for item in CustomerType},

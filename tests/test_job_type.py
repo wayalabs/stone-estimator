@@ -167,8 +167,10 @@ def _client() -> TestClient:
 
 def test_form_has_the_selector_and_keeps_the_choice() -> None:
     page = _client().get("/estimate").text
-    for value in ALLOWED:
-        assert f'<option value="{value}"' in page
+    assert '<option value="countertops"' in page
+    assert '<option value="bathroom"' in page
+    for value in ("flooring", "general_remodel", "house_modification"):
+        assert f'<option value="{value}"' not in page
     assert '<option value="countertops" selected' in page
     posted = _client().post("/estimate", data=_form(job_type="bathroom"))
     assert posted.status_code == 200
@@ -178,5 +180,11 @@ def test_form_has_the_selector_and_keeps_the_choice() -> None:
 
 def test_form_rejects_an_unknown_job_type() -> None:
     posted = _client().post("/estimate", data=_form(job_type="roof"))
+    assert posted.status_code == 422
+    assert "Choose a job type." in posted.text
+
+
+def test_form_rejects_non_stone_job_types() -> None:
+    posted = _client().post("/estimate", data=_form(job_type="flooring"))
     assert posted.status_code == 422
     assert "Choose a job type." in posted.text

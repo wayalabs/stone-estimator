@@ -1,4 +1,6 @@
 (function () {
+  document.documentElement.classList.add("js");
+
   function exactSqFt(lengthIn, depthIn) {
     return (lengthIn * depthIn) / 144;
   }
@@ -23,6 +25,21 @@
     if (!value) return NaN;
     var amount = Number(value);
     return amount > 0 ? amount : NaN;
+  }
+
+  function fieldValue(id) {
+    var node = document.getElementById(id);
+    return node ? String(node.value || "").trim() : "";
+  }
+
+  function dollarsToCents(raw) {
+    var text = String(raw || "")
+      .replace(/[$,]/g, "")
+      .trim();
+    if (!text) return null;
+    var amount = Number(text);
+    if (!isFinite(amount) || amount < 0) return null;
+    return Math.round(amount * 100);
   }
 
   function setupPieces() {
@@ -116,16 +133,6 @@
   }
 
   function setupBookPrice() {
-    var book = document.getElementById("tenant_id");
-    if (book && book.form) {
-      book.addEventListener("change", function () {
-        var filled = document.getElementById("installed_price");
-        if (filled) filled.value = "";
-        book.form.method = "get";
-        book.form.action = "/estimate";
-        book.form.submit();
-      });
-    }
     var node = document.getElementById("book-prices");
     var material = document.getElementById("material_category");
     var output = document.getElementById("book-price");
@@ -176,12 +183,66 @@
     material.addEventListener("change", render);
   }
 
+  function readPayload() {
+    var requestNode = document.getElementById("estimate-request");
+    if (!requestNode) return null;
+    try {
+      return JSON.parse(requestNode.textContent);
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function writePayload(body) {
+    var requestNode = document.getElementById("estimate-request");
+    if (!requestNode || !body) return;
+    requestNode.textContent = JSON.stringify(body);
+  }
+
+  function applyFormToPayload(body) {
+    if (!body) return null;
+    var next = JSON.parse(JSON.stringify(body));
+    var name = fieldValue("customer_name");
+    var project = fieldValue("project_name");
+    var address = fieldValue("project_address");
+    var state = fieldValue("project_state").toUpperCase();
+    var materialName = fieldValue("material_name");
+    var rate = dollarsToCents(fieldValue("installed_price"));
+    next.customer = next.customer || {};
+    if (name) next.customer.name = name;
+    if (project) next.project_name = project;
+    if (address) next.project_address = address;
+    if (state) next.project_state = state;
+    if (materialName) next.material_name = materialName;
+    if (rate !== null) next.rate_cents_per_sq_ft = rate;
+    return next;
+  }
+
+  function renderDeposit(list, rows) {
+    if (!list) return;
+    list.innerHTML = "";
+    (rows || []).forEach(function (row) {
+      var item = document.createElement("li");
+      var label = document.createElement("span");
+      var amount = document.createElement("span");
+      label.textContent = row.label || "";
+      amount.textContent = row.amount || "";
+      item.appendChild(label);
+      item.appendChild(amount);
+      list.appendChild(item);
+    });
+  }
+
   function setupTierChoice() {
     var buttons = document.querySelectorAll("button.option[data-tier]");
     var price = document.getElementById("installed_price");
     var color = document.getElementById("material_name");
     var status = document.getElementById("tier-choice");
-    var firm = document.querySelector(".firm .price");
+    var firm = document.getElementById("firm-total");
+    var material = document.getElementById("firm-material");
+    var depositWrap = document.getElementById("firm-deposit-wrap");
+    var depositList = document.getElementById("firm-deposit");
+    var card = document.getElementById("firm-card");
     if (!buttons.length) return;
     buttons.forEach(function (button) {
       button.addEventListener("click", function () {
@@ -198,15 +259,139 @@
         }
         if (color && button.dataset.color) color.value = button.dataset.color;
         if (firm && button.dataset.total) firm.textContent = button.dataset.total;
+        if (material && button.dataset.color) material.textContent = button.dataset.color;
+        var deposit = [];
+        try {
+          deposit = JSON.parse(button.dataset.deposit || "[]");
+        } catch (err) {
+          deposit = [];
+        }
+        if (depositWrap) depositWrap.hidden = !deposit.length;
+        renderDeposit(depositList, deposit);
+        if (card) {
+          if (button.dataset.cardFee) {
+            card.hidden = false;
+            card.textContent =
+              "Cash or Zelle is " +
+              (button.dataset.cashTotal || button.dataset.total) +
+              ". A card payment adds " +
+              button.dataset.cardFee +
+              " (card total " +
+              button.dataset.cardTotal +
+              ").";
+          } else {
+            card.hidden = true;
+            card.textContent = "";
+          }
+        }
+        var body = applyFormToPayload(readPayload());
+        if (body) {
+          var cents = button.dataset.rateCents
+            ? Number(button.dataset.rateCents)
+            : dollarsToCents(button.dataset.rate);
+          if (cents !== null && isFinite(cents)) body.rate_cents_per_sq_ft = cents;
+          if (button.dataset.color) body.material_name = button.dataset.color;
+          writePayload(body);
+        }
         if (status) {
           var label = button.dataset.tierLabel || button.dataset.tier;
           var named = button.dataset.color ? " (" + button.dataset.color + ")" : "";
           var rate = button.dataset.rate ? " at $" + button.dataset.rate + " per sq ft" : "";
           status.textContent = "Using the " + label + " option" + named + rate + ".";
         }
-        if (price) price.focus();
       });
     });
+  }
+
+  function setupWizard() {
+    var root = document.querySelector("[data-estimate-root]");
+    if (!root) return;
+    var steps = root.querySelectorAll(".step[data-step]");
+    var savePanel = document.getElementById("quote-actions");
+    var progress = document.querySelectorAll("#wizard-progress [data-progress]");
+    var current = 1;
+    if (root.getAttribute("data-has-result") === "1") current = 3;
+    else if (root.getAttribute("data-has-errors") === "1") current = 1;
+
+    function show(step) {
+      current = step;
+      steps.forEach(function (section) {
+        var active = Number(section.getAttribute("data-step")) === step;
+        section.classList.toggle("is-active", active);
+      });
+      if (savePanel) savePanel.classList.toggle("is-active", step === 4);
+      progress.forEach(function (item) {
+        var n = Number(item.getAttribute("data-progress"));
+        item.classList.toggle("is-current", n === step);
+        item.classList.toggle("is-done", n < step);
+      });
+      window.scrollTo(0, 0);
+    }
+
+    function piecesReady() {
+      var rows = document.querySelectorAll("#piece-list [data-piece]");
+      for (var i = 0; i < rows.length; i += 1) {
+        var lengthIn = numberValue(rows[i].querySelector("[name=piece_length_in]"));
+        var depthIn = numberValue(rows[i].querySelector("[name=piece_depth_in]"));
+        if (isFinite(lengthIn) && isFinite(depthIn)) return true;
+      }
+      return false;
+    }
+
+    root.addEventListener("click", function (event) {
+      var next = event.target.closest("[data-next-step]");
+      var prev = event.target.closest("[data-prev-step]");
+      var edit = event.target.closest("[data-edit-job]");
+      if (next) {
+        if (current === 1 && !piecesReady()) {
+          var note = document.getElementById("size-note");
+          if (note) note.textContent = "Enter a length and depth in inches for at least one piece.";
+          return;
+        }
+        show(Math.min(4, current + 1));
+      } else if (prev) {
+        show(Math.max(1, current - 1));
+      } else if (edit) {
+        show(1);
+      }
+    });
+
+    var back = document.getElementById("back-to-estimate");
+    if (back) {
+      back.addEventListener("click", function () {
+        show(root.getAttribute("data-has-result") === "1" ? 3 : 2);
+      });
+    }
+
+    show(current);
+  }
+
+  function setFieldError(id, message) {
+    var input = document.getElementById(id);
+    var error = document.getElementById(id + "_error");
+    if (input) input.setAttribute("aria-invalid", message ? "true" : "false");
+    if (!error) return;
+    error.hidden = !message;
+    error.textContent = message || "";
+  }
+
+  function validateCustomer() {
+    var missing = [];
+    [
+      ["customer_name", "Enter the customer name."],
+      ["project_name", "Enter the project name."],
+      ["project_address", "Enter the project address."],
+    ].forEach(function (pair) {
+      var value = fieldValue(pair[0]);
+      setFieldError(pair[0], value ? "" : pair[1]);
+      if (!value) missing.push(pair[0]);
+    });
+    if (missing.length) {
+      var first = document.getElementById(missing[0]);
+      if (first) first.focus();
+      return false;
+    }
+    return true;
   }
 
   function setupQuotes() {
@@ -214,7 +399,6 @@
     var keyInput = document.getElementById("api-key");
     var status = document.getElementById("quote-status");
     var actions = document.getElementById("quote-actions");
-    var requestNode = document.getElementById("estimate-request");
     if (!keyInput || !status || !actions) return;
 
     var quoteId = null;
@@ -253,20 +437,14 @@
       return value;
     }
 
-    function payload() {
-      if (!requestNode) return null;
-      try {
-        return JSON.parse(requestNode.textContent);
-      } catch (err) {
-        return null;
-      }
-    }
-
     function placeholdersLeft(body) {
       var customer = body.customer || {};
       return (
+        !customer.name ||
         customer.name === actions.dataset.placeholderName ||
+        !body.project_name ||
         body.project_name === actions.dataset.placeholderProject ||
+        !body.project_address ||
         body.project_address === actions.dataset.placeholderAddress
       );
     }
@@ -324,16 +502,18 @@
     keyInput.addEventListener("change", remember);
 
     document.getElementById("save-quote").addEventListener("click", async function () {
-      var body = payload();
+      if (!validateCustomer()) {
+        say("Add the customer name, project, and address to save this quote.", true);
+        return;
+      }
+      var body = applyFormToPayload(readPayload());
       if (!body) {
         say("Run an estimate before saving a quote.", true);
         return;
       }
+      writePayload(body);
       if (placeholdersLeft(body)) {
-        say(
-          "Enter a customer name, project, and address, then run the estimate again before saving.",
-          true
-        );
+        say("Add the customer name, project, and address to save this quote.", true);
         return;
       }
       var response = await callApi("/v1/quotes", { method: "POST", body: body });
@@ -344,6 +524,12 @@
       var total = typeof savedQuote.total_cents === "number" ? formatMoney(savedQuote.total_cents) : "";
       var label = savedQuote.quote_number || savedQuote.id;
       say("Saved draft " + label + (total ? " for " + total : "") + ".");
+      var link = document.getElementById("saved-quote-link");
+      if (link) {
+        link.hidden = false;
+        var anchor = link.querySelector("a");
+        if (anchor) anchor.href = "/quotes/" + quoteId;
+      }
     });
 
     document.getElementById("finalize-quote").addEventListener("click", async function () {
@@ -382,5 +568,6 @@
   setupPieces();
   setupBookPrice();
   setupTierChoice();
+  setupWizard();
   setupQuotes();
 })();

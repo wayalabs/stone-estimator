@@ -74,7 +74,8 @@ def test_documented_default_tenant_opens_that_book(monkeypatch: pytest.MonkeyPat
         page = TestClient(create_app()).get("/estimate").text
     finally:
         get_settings.cache_clear()
-    assert 'value="t001" selected' in page
+    assert 'name="tenant_id" value="t001"' in page
+    assert "Company price book" not in page
     assert "Book price for Quartz: $60.00–$78.00 per sq ft" in page
     assert 'value="60.00"' in page
     _assert_no_leaks(page)
@@ -85,10 +86,13 @@ def test_home_renders(client: TestClient) -> None:
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     page = response.text
-    assert "A ballpark before anyone measures." in page
+    assert "Price a countertop job in minutes." in page
     assert 'href="/estimate"' in page
+    assert 'href="/quotes"' in page
     assert "good, better, and best" in page
-    assert "branded PDF" in page
+    assert "PDF" in page
+    assert "This screen does not" not in page
+    assert "Nothing on this site is a shop logo" not in page
     assert "Example Countertops" not in page
     assert "Not Found" not in page
     _assert_no_leaks(page)
@@ -98,7 +102,7 @@ def test_estimator_page_renders(client: TestClient) -> None:
     response = client.get("/estimate")
     assert response.status_code == 200
     page = response.text
-    assert "Estimate a countertop" in page
+    assert "Pieces and size" in page
     assert 'name="piece_length_in"' in page
     assert 'name="piece_depth_in"' in page
     assert 'name="backsplash_height_in"' in page
@@ -113,6 +117,14 @@ def test_estimator_page_renders(client: TestClient) -> None:
     assert "$100.00" in page
     assert 'type="password"' in page
     assert "sessionStorage" not in page
+    assert "Company price book" not in page
+    assert 'id="tenant_id"' not in page
+    assert 'name="tenant_id"' in page
+    assert 'id="area"' not in page
+    assert "Flooring" not in page
+    assert "General remodel" not in page
+    assert "House modification" not in page
+    assert 'data-step="1"' in page and 'data-step="4"' in page
     _assert_no_leaks(page)
 
 
@@ -128,8 +140,10 @@ def test_check_flow_renders_customer_prices(client: TestClient) -> None:
     assert "Kitchen sink cutout" in page
     assert "Alex Rivera" in page
     assert "slab_unit_cost" not in page
-    assert "good, better, and best are not available" in page
+    assert "Good, better, and best options appear when supplier lists are on file" in page
     assert 'class="option ' not in page
+    assert "Your estimate" in page
+    assert "Firm total" in page
     _assert_no_leaks(page)
 
 
@@ -156,7 +170,7 @@ def test_t001_book_price_loads(client: TestClient) -> None:
     page = response.text
     assert "Book price for Quartz: $60.00–$78.00 per sq ft" in page
     assert 'value="60.00"' in page
-    assert "Price list 2026-11" in page
+    assert 'name="tenant_id" value="t001"' in page
     assert "Kitchen sink cutout" in page
     assert "$200.00" in page
     _assert_no_leaks(page)
@@ -208,12 +222,13 @@ def test_catalog_budget_options_hide_supplier_costs(tmp_path: Path) -> None:
     assert 'class="option option-good"' in page
     assert 'type="button"' in page
     assert "data-rate=" in page
-    assert "Mont Surfaces" in page
+    assert "Mont Surfaces" not in page
     assert "subject to change" in page.lower()
-    assert "Deposit split" in page
+    assert "Deposit" in page
     assert "Cash or Zelle" in page
     _assert_no_leaks(page)
     assert "example-mont" not in page
+    assert "effective_date" not in page
 
 
 def test_static_assets_and_script_hide_costs(client: TestClient) -> None:
@@ -222,22 +237,47 @@ def test_static_assets_and_script_hide_costs(client: TestClient) -> None:
     root = files("stone_estimator.web")
     assert root.joinpath("templates/home.html").is_file()
     assert root.joinpath("templates/estimate.html").is_file()
+    assert root.joinpath("templates/quotes.html").is_file()
+    assert root.joinpath("templates/quote.html").is_file()
     assert root.joinpath("static/app.css").is_file()
     assert root.joinpath("static/estimate.js").is_file()
+    assert root.joinpath("static/quotes.js").is_file()
 
     css = client.get("/static/app.css")
     script = client.get("/static/estimate.js")
+    quotes_script = client.get("/static/quotes.js")
     assert css.status_code == 200
     assert "text/css" in css.headers["content-type"]
     assert script.status_code == 200
+    assert quotes_script.status_code == 200
     text = script.text
     assert "sessionStorage" in text
     assert "X-API-Key" in text
+    assert "rate_cents_per_sq_ft" in text
+    assert "writePayload" in text
+    assert "sessionStorage" in quotes_script.text
+    assert "X-API-Key" in quotes_script.text
+    _assert_no_leaks(quotes_script.text)
     missing_band = text.split("No book price is on file", 1)[1]
     assert 'priceInput.value = ""' in missing_band.split("return;", 1)[0]
     assert "console.log" not in text
     _assert_no_leaks(text)
     _assert_no_leaks(css.text)
+
+
+def test_quotes_pages_render(client: TestClient) -> None:
+    listing = client.get("/quotes")
+    assert listing.status_code == 200
+    assert "Saved quotes" in listing.text
+    assert 'href="/quotes"' in listing.text
+    assert 'type="password"' in listing.text
+    assert "internal_breakdown" not in listing.text
+    detail = client.get("/quotes/12")
+    assert detail.status_code == 200
+    assert 'data-quote-id="12"' in detail.text
+    assert "View details" not in detail.text
+    _assert_no_leaks(listing.text)
+    _assert_no_leaks(detail.text)
 
 
 def test_quote_without_database_is_friendly(

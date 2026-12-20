@@ -45,11 +45,12 @@ Then open http://127.0.0.1:8000/ for the shop pages, or http://127.0.0.1:8000/do
 | Page | What it does |
 |---|---|
 | `GET /` | Product home. No shop name or logo. |
-| `GET` and `POST /estimate` | Inch intake. Loads the price book's sell rate and add-on prices. Prices the job on submit. |
+| `GET` and `POST /estimate` | Stepped inch intake. Loads the price book's sell rate and add-on prices. Prices the job on submit. |
+| `GET /quotes` | Saved quotes for the current API key. View, finalize, or download a PDF. |
 
 Pieces are length × depth in inches. A backsplash is a height in inches; its length is the pieces added together. Exact areas are added, then the total is rounded to the nearest whole square foot (`.5` and above rounds up, `.49` and below rounds down). Deposit rules use that rounded total. The installed price starts at the low end of the material's book band. When supplier lists are on file, choose Good, Better, or Best and that option's sell rate is applied. With no lists, those choices are not shown. Cash or Zelle is the base total. The card fee comes from that price book (the first tenant's book is 3%). Supplier costs and margins are not rendered.
 
-The form opens on `STONE_ESTIMATOR_DEFAULT_TENANT` (default `example`, the demo book in this repo). `t001` is the first tenant's price book, also in the repo, and is listed in the price-book menu. It is not selected until that setting is changed. `example` uses test rates, including a 2.5% card fee. Do not send a customer a total from the example book.
+The form opens on `STONE_ESTIMATOR_DEFAULT_TENANT` (default `example`, the demo book in this repo). `GET /estimate?tenant_id=` still selects another book. The tenant id is not shown on the estimator. `t001` is the first tenant's price book, also in the repo. It is not selected until that setting is changed. `example` uses test rates, including a 2.5% card fee. Do not send a customer a total from the example book.
 
 ## Import supplier catalogs
 
