@@ -128,23 +128,17 @@ def present_check(response: CheckResponse) -> dict:
                 card_fee = format_cents(option.card_option.fee_cents)
                 card_total = format_cents(option.card_option.total_cents)
             tier = option.tier if option.tier in _TIER_LABELS else "good"
-            also = [
-                f"{alt.printed_name} ({alt.supplier})"
-                for alt in option.also_available_from
-                if alt.printed_name
-            ]
+            also = [alt.printed_name for alt in option.also_available_from if alt.printed_name]
             rate = option.installed_rate_cents
             options.append(
                 {
                     "tier": tier,
                     "tier_label": _TIER_LABELS[tier],
-                    "supplier": option.supplier,
                     "example_color": option.example_color,
                     "installed_rate": f"{rate / 100:.2f}" if rate is not None else "",
-                    "list_name": option.list_name,
-                    "page_number": option.page_number,
-                    "effective_date": option.effective_date.isoformat(),
+                    "installed_rate_cents": rate,
                     "total": format_cents(option.total_cents),
+                    "total_cents": option.total_cents,
                     "cash_total": format_cents(option.cash_or_zelle_total_cents),
                     "card_fee": card_fee,
                     "card_total": card_total,

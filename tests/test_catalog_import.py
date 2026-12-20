@@ -185,7 +185,7 @@ def test_estimate_uses_database_catalogs_and_hides_costs(
     )
     assert response.status_code == 200
     page = response.text
-    assert "Mont Surfaces" in page
+    assert "Mont Surfaces" not in page
     assert "Good" in page and "Better" in page and "Best" in page
     assert "Disk Only Stone" not in page
     assert "price_cents" not in page

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Quote {{ quote_id }} · {{ app_name }}{% endblock %}
+{% block content %}
+  <div class="wrap quotes-page" data-quote-id="{{ quote_id }}">
+    <p class="eyebrow">Quote</p>
+    <h1 id="quote-heading">Quote {{ quote_id }}</h1>
+    <p class="lede"><a href="/quotes">Back to saved quotes</a></p>
+
+    <section class="save" id="quotes-auth" aria-labelledby="quotes-key-heading">
+      <h2 id="quotes-key-heading">API key</h2>
+      <p>The key stays in this browser tab and is sent only as a request header.</p>
+      <label for="api-key">API key</label>
+      <input id="api-key" type="password" autocomplete="off" spellcheck="false" autocapitalize="off">
+      <div class="action-row">
+        <button class="button button-primary" id="load-quote" type="button">Load quote</button>
+        <button class="button button-quiet" id="forget-key" type="button">Forget key</button>
+      </div>
+      <p id="quotes-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="result" id="quote-detail" hidden aria-labelledby="quote-detail-heading">
+      <h2 id="quote-detail-heading">Details</h2>
+      <dl class="quote-meta">
+        <div><dt>Status</dt><dd id="detail-status"></dd></div>
+        <div><dt>Customer</dt><dd id="detail-customer"></dd></div>
+        <div><dt>Project</dt><dd id="detail-project"></dd></div>
+        <div><dt>Address</dt><dd id="detail-address"></dd></div>
+        <div><dt>Material</dt><dd id="detail-material"></dd></div>
+        <div><dt>Total</dt><dd id="detail-total"></dd></div>
+        <div><dt>Saved</dt><dd id="detail-date"></dd></div>
+      </dl>
+      <div class="action-row">
+        <button class="button button-primary" id="finalize-quote" type="button">Finalize</button>
+        <button class="button" id="download-pdf" type="button">Download PDF</button>
+      </div>
+    </section>
+  </div>
+{% endblock %}
+{% block scripts %}
+  <script src="{{ url_for('static', path='quotes.js') }}"></script>
+{% endblock %}

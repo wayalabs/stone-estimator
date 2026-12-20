@@ -23,7 +23,7 @@ def test_privacy_page_names_the_operator_and_is_linked_from_every_page() -> None
     assert "Waya Labs" not in page.text
     assert "Privacy policy" in page.text
     assert "cookies" in page.text
-    for path in ("/", "/estimate", "/privacy"):
+    for path in ("/", "/estimate", "/quotes", "/privacy"):
         assert 'href="/privacy"' in client.get(path).text
 
 

@@ -43,7 +43,10 @@ def _page(request: Request, name: str, context: dict, *, status_code: int = 200)
         }
     }
     body.update(context)
-    body["on_estimate"] = request.url.path.startswith("/estimate")
+    path = request.url.path
+    body["on_estimate"] = path.startswith("/estimate")
+    body["on_quotes"] = path.startswith("/quotes")
+    body["on_home"] = path == "/"
     return templates.TemplateResponse(
         request,
         name,
@@ -89,6 +92,20 @@ def privacy(request: Request, settings: SettingsDep):
             "operator_name": settings.operator_name,
             "privacy_contact": settings.privacy_contact,
         },
+    )
+
+
+@router.get("/quotes")
+def quotes_page(request: Request, settings: SettingsDep):
+    return _page(request, "quotes.html", {"app_name": settings.app_name})
+
+
+@router.get("/quotes/{quote_id}")
+def quote_detail_page(quote_id: int, request: Request, settings: SettingsDep):
+    return _page(
+        request,
+        "quote.html",
+        {"app_name": settings.app_name, "quote_id": quote_id},
     )
 
 
