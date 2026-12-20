@@ -78,8 +78,10 @@ def get_db(
 @dataclass
 class TenantContext:
     tenant_id: str
-    api_key_id: int
     session: Session
+    api_key_id: int | None = None
+    user_id: int | None = None
+    via_cookie: bool = False
 
 
 def optional_api_key(request: Request) -> Iterator[TenantContext | None]:
@@ -91,6 +93,55 @@ def optional_api_key(request: Request) -> Iterator[TenantContext | None]:
         yield None
         return
     yield from require_api_key(request)
+
+
+def require_quote_auth(request: Request) -> Iterator[TenantContext]:
+    """Accept a shop session cookie or ``X-API-Key``.
+
+    A present but invalid API key is 401 and does not fall back to the cookie.
+    Cookie-authenticated writes also have to come from this site.
+    """
+    if request.headers.get("X-API-Key") is not None:
+        yield from require_api_key(request)
+        return
+    yield from require_shop_session(request)
+
+
+def require_shop_session(request: Request) -> Iterator[TenantContext]:
+    """Bind the tenant from a signed shop session and confirm the user is active."""
+    from stone_estimator.csrf import enforce_same_origin
+    from stone_estimator.sessions import SessionSecretError, read_request_session
+    from stone_estimator.users import find_active_user
+
+    try:
+        claims = read_request_session(request)
+    except SessionSecretError as exc:
+        raise HTTPException(status_code=503, detail="Sign-in is not configured.") from exc
+    if claims is None:
+        raise HTTPException(status_code=401, detail="invalid API key")
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        enforce_same_origin(request)
+    try:
+        factory = get_session_factory()
+    except Exception as exc:
+        raise_if_database_unavailable(exc)
+        raise
+    try:
+        with open_tenant_session(factory, claims.tenant_id) as session:
+            user = find_active_user(session, claims.user_id, claims.tenant_id)
+            if user is None:
+                raise HTTPException(status_code=401, detail="invalid API key")
+            yield TenantContext(
+                tenant_id=claims.tenant_id,
+                session=session,
+                user_id=user.id,
+                via_cookie=True,
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise_if_database_unavailable(exc)
+        raise
 
 
 def require_api_key(request: Request) -> Iterator[TenantContext]:

@@ -1,44 +1,19 @@
 (function () {
-  var storageKey = "stoneEstimator.apiKey";
-  var keyInput = document.getElementById("api-key");
   var status = document.getElementById("quotes-status");
-  if (!keyInput || !status) return;
+  if (!status) return;
 
   var detailRoot = document.querySelector("[data-quote-id]");
   var quoteId = detailRoot ? Number(detailRoot.getAttribute("data-quote-id")) : null;
   var approved = false;
-
-  try {
-    var saved = sessionStorage.getItem(storageKey);
-    if (saved) keyInput.value = saved;
-  } catch (err) {
-    /* sessionStorage can be blocked. The key is simply not restored. */
-  }
-
-  function remember() {
-    var value = keyInput.value.trim();
-    try {
-      if (value) sessionStorage.setItem(storageKey, value);
-      else sessionStorage.removeItem(storageKey);
-    } catch (err) {
-      /* ignore */
-    }
-  }
 
   function say(message, isError) {
     status.textContent = message;
     status.className = isError ? "is-error" : "";
   }
 
-  function keyOrWarn() {
-    remember();
-    var value = keyInput.value.trim();
-    if (!value) {
-      say("Enter the API key for this price book.", true);
-      keyInput.focus();
-      return "";
-    }
-    return value;
+  function goToLogin() {
+    var next = quoteId ? "/quotes/" + quoteId : "/quotes";
+    window.location.href = "/login?next=" + encodeURIComponent(next);
   }
 
   function formatMoney(cents) {
@@ -77,17 +52,18 @@
   }
 
   async function callApi(path, options) {
-    var key = keyOrWarn();
-    if (!key) return null;
-    var headers = { "X-API-Key": key };
     var response;
     try {
       response = await fetch(path, {
         method: options.method || "GET",
-        headers: headers,
+        credentials: "same-origin",
       });
     } catch (err) {
       say("The network request failed. Try again.", true);
+      return null;
+    }
+    if (response.status === 401) {
+      goToLogin();
       return null;
     }
     if (!response.ok) {
@@ -216,18 +192,6 @@
     say("");
   }
 
-  document.getElementById("forget-key").addEventListener("click", function () {
-    keyInput.value = "";
-    remember();
-    say("The key was cleared from this tab.");
-  });
-  keyInput.addEventListener("change", remember);
-
-  var loadQuotesButton = document.getElementById("load-quotes");
-  if (loadQuotesButton) loadQuotesButton.addEventListener("click", loadQuotes);
-  var loadQuoteButton = document.getElementById("load-quote");
-  if (loadQuoteButton) loadQuoteButton.addEventListener("click", loadQuote);
-
   var finalize = document.getElementById("finalize-quote");
   if (finalize) {
     finalize.addEventListener("click", async function () {
@@ -246,8 +210,6 @@
     });
   }
 
-  if (keyInput.value.trim()) {
-    if (quoteId) loadQuote();
-    else if (loadQuotesButton) loadQuotes();
-  }
+  if (quoteId) loadQuote();
+  else loadQuotes();
 })();

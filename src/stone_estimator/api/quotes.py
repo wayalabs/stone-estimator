@@ -1,9 +1,10 @@
 """Quote lifecycle: save a priced quote, approve it, and render the PDF.
 
-Every route requires ``X-API-Key``. The key selects the tenant; the session is
-bound to that tenant before any query. The saved row keeps the price-list id
-and the confirmed inputs inside ``snapshot``, and the PDF is rendered from
-that snapshot. Branding is loaded only when the PDF is rendered.
+Every route requires a shop session cookie or ``X-API-Key``. The credential
+selects the tenant; the session is bound to that tenant before any query.
+The saved row keeps the price-list id and the confirmed inputs inside
+``snapshot``, and the PDF is rendered from that snapshot. Branding is loaded
+only when the PDF is rendered.
 """
 
 import logging
@@ -15,7 +16,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, field_serializer
 
 from stone_estimator.config import Settings, get_settings
-from stone_estimator.db.deps import TenantContext, require_api_key
+from stone_estimator.db.deps import TenantContext, require_quote_auth
 from stone_estimator.db.models import QuoteRow
 from stone_estimator.db.repository import NotFound, TenantRepository
 from stone_estimator.pipeline.models import JobType, Quote, QuoteRequest
@@ -30,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/v1", tags=["quotes"])
 
-Auth = Annotated[TenantContext, Depends(require_api_key)]
+Auth = Annotated[TenantContext, Depends(require_quote_auth)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
@@ -85,7 +86,7 @@ def _load(ctx: TenantContext, quote_id: int) -> QuoteRow:
 def create_quote(body: QuoteRequest, ctx: Auth, settings: SettingsDep) -> QuoteRecord:
     """Price the same payload as ``POST /v1/estimate/check`` and store it as a draft."""
     if body.tenant_id != ctx.tenant_id:
-        raise HTTPException(status_code=403, detail="tenant_id does not match the API key")
+        raise HTTPException(status_code=403, detail="tenant_id does not match the signed-in shop")
     try:
         book = load_tenant_pricebook(settings, ctx.tenant_id, session=ctx.session)
     except PricingConfigError as exc:
@@ -128,12 +129,19 @@ def approve_quote(quote_id: int, ctx: Auth) -> QuoteRecord:
         if blocks_approval(quote.flags):
             raise HTTPException(status_code=409, detail="high-severity review flags block approval")
         row = TenantRepository(ctx.session, ctx.tenant_id).mark_approved(quote_id, ctx.api_key_id)
-        if row.approved_by_key_id == ctx.api_key_id:
+        if ctx.api_key_id is not None and row.approved_by_key_id == ctx.api_key_id:
             logger.info(
                 "approved quote %s for tenant %s with api key %s",
                 row.id,
                 ctx.tenant_id,
                 ctx.api_key_id,
+            )
+        elif ctx.user_id is not None:
+            logger.info(
+                "approved quote %s for tenant %s with shop user %s",
+                row.id,
+                ctx.tenant_id,
+                ctx.user_id,
             )
     return _record(row)
 

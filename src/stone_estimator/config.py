@@ -59,6 +59,11 @@ class Settings(BaseSettings):
     # X-Forwarded-For). Empty uses the socket address. Set it only when a trusted proxy
     # overwrites the header, because a client can send any value otherwise.
     client_ip_header: str | None = None
+    # HMAC secret for the shop session cookie. Required in production and on Vercel.
+    # Empty is allowed only for local development and pytest, which use a fixed fallback.
+    session_secret: str | None = None
+    # Failed or attempted shop sign-ins per client address per minute, per process.
+    login_rate_limit: int = Field(default=10, ge=0)
     # TODO: LLM provider settings and storage bucket once those layers exist.
 
     @property
@@ -73,7 +78,12 @@ class Settings(BaseSettings):
         return self.environment == "production" or bool(os.environ.get("VERCEL"))
 
     @field_validator(
-        "migration_database_url", "api_key", "client_ip_header", "privacy_contact", mode="before"
+        "migration_database_url",
+        "api_key",
+        "client_ip_header",
+        "privacy_contact",
+        "session_secret",
+        mode="before",
     )
     @classmethod
     def _blank_optional(cls, value: object) -> object:

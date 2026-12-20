@@ -90,10 +90,14 @@ def test_rls_migration_names_every_tenant_table() -> None:
     covered = "\n".join(by_name.values())
     for name in tenant_scoped_table_names():
         assert name in covered
+    later_users = next(text for name, text in by_name.items() if "shop_users" in name)
+    assert "FORCE ROW LEVEL SECURITY" in later_users
+    assert "app.tenant_id" in later_users
     assert set(tenant_scoped_table_names()) == {
         "api_keys",
         "customers",
         "quotes",
+        "shop_users",
         "supplier_catalogs",
         "tenant_brand_files",
         "tenant_pricebooks",

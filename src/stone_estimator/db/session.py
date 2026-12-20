@@ -19,6 +19,7 @@ from stone_estimator.db.models import tenant_scoped_table_names
 from stone_estimator.sql_ident import require_ident
 
 TENANT_SETTING = "app.tenant_id"
+LOGIN_EMAIL_SETTING = "app.login_email"
 _TENANT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 
 _engine: Engine | None = None
@@ -67,12 +68,43 @@ def bind_tenant(session: Session, tenant_id: str) -> None:
             _apply_tenant_setting(connection, tenant_id)
 
 
+def bind_login_email(session: Session, email: str) -> None:
+    """Allow a sign-in lookup by email before the tenant is known.
+
+    Postgres row-level security on ``shop_users`` has a SELECT policy that
+    matches ``app.login_email``. Writes still need ``app.tenant_id``.
+    """
+    cleaned = email.strip().lower()
+    if not cleaned:
+        raise ValueError("email is required")
+    session.info["login_email"] = cleaned
+    if session.in_transaction():
+        connection = session.connection()
+        if connection.dialect.name == "postgresql":
+            _apply_login_email(connection, cleaned)
+
+
 @contextmanager
 def open_tenant_session(factory: sessionmaker[Session], tenant_id: str) -> Iterator[Session]:
     """Open a session bound to one tenant. Commits on success, rolls back on error."""
     session = factory()
     try:
         bind_tenant(session, tenant_id)
+        yield session
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+
+@contextmanager
+def open_login_session(factory: sessionmaker[Session], email: str) -> Iterator[Session]:
+    """Open a session that can read one shop user by email."""
+    session = factory()
+    try:
+        bind_login_email(session, email)
         yield session
         session.commit()
     except Exception:
@@ -119,20 +151,34 @@ def _apply_tenant_setting(connection: Connection, tenant_id: str) -> None:
     ).scalar()
 
 
+def _apply_login_email(connection: Connection, email: str) -> None:
+    connection.execute(
+        text("SELECT set_config(CAST(:setting AS text), CAST(:email AS text), true)"),
+        {"setting": LOGIN_EMAIL_SETTING, "email": email},
+    ).scalar()
+
+
 def _on_transaction_begin(
     session: Session, transaction: SessionTransaction, connection: Connection
 ) -> None:
     if connection.dialect.name != "postgresql":
         return
     tenant_id = session.info.get("tenant_id")
-    if not tenant_id:
-        if transaction.nested:
-            return
-        raise RuntimeError(
-            "Postgres session is not tenant-bound. "
-            "Call bind_tenant() or open it with get_db() / open_tenant_session()."
-        )
-    _apply_tenant_setting(connection, str(tenant_id))
+    login_email = session.info.get("login_email")
+    if tenant_id:
+        _apply_tenant_setting(connection, str(tenant_id))
+        if login_email:
+            _apply_login_email(connection, str(login_email))
+        return
+    if login_email:
+        _apply_login_email(connection, str(login_email))
+        return
+    if transaction.nested:
+        return
+    raise RuntimeError(
+        "Postgres session is not tenant-bound. "
+        "Call bind_tenant() or open it with get_db() / open_tenant_session()."
+    )
 
 
 def _register_tenant_listener() -> None:

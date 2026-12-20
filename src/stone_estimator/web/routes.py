@@ -1,15 +1,28 @@
-"""HTML pages: product home, the estimator, and the saved-quote actions."""
+"""HTML pages: product home, the estimator, shop sign-in, and saved quotes."""
 
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from stone_estimator.api.estimate import run_estimate_check
 from stone_estimator.config import Settings, get_settings
-from stone_estimator.ratelimit import enforce_public_rate_limit
+from stone_estimator.csrf import enforce_same_origin, safe_next_path
+from stone_estimator.db.deps import raise_if_database_unavailable
+from stone_estimator.ratelimit import enforce_login_rate_limit, enforce_public_rate_limit
+from stone_estimator.sessions import (
+    SessionSecretError,
+    clear_session_cookie,
+    issue_session_token,
+    read_request_session,
+    session_secret,
+    set_session_cookie,
+)
+from stone_estimator.users import authenticate_shop_user, load_active_user
 from stone_estimator.web.forms import (
     PLACEHOLDER_ADDRESS,
     PLACEHOLDER_NAME,
@@ -29,12 +42,21 @@ _HTML_HEADERS = {
         "default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; "
         "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     ),
-    "Referrer-Policy": "no-referrer",
+    # same-origin keeps the URL off other sites and still lets Chrome send a
+    # real Origin on form POST. no-referrer makes that Origin the string "null".
+    "Referrer-Policy": "same-origin",
     "X-Content-Type-Options": "nosniff",
 }
 
 
-def _page(request: Request, name: str, context: dict, *, status_code: int = 200):
+def _page(
+    request: Request,
+    name: str,
+    context: dict,
+    *,
+    status_code: int = 200,
+    extra_headers: dict[str, str] | None = None,
+):
     body = {
         "placeholders": {
             "name": PLACEHOLDER_NAME,
@@ -44,16 +66,43 @@ def _page(request: Request, name: str, context: dict, *, status_code: int = 200)
     }
     body.update(context)
     path = request.url.path
+    user = body.get("shop_user")
+    if user is None and "shop_user" not in body:
+        user = current_shop_user(request)
+        body["shop_user"] = user
     body["on_estimate"] = path.startswith("/estimate")
     body["on_quotes"] = path.startswith("/quotes")
     body["on_home"] = path == "/"
+    body["on_login"] = path.startswith("/login")
+    headers = dict(_HTML_HEADERS)
+    if extra_headers:
+        headers.update(extra_headers)
     return templates.TemplateResponse(
         request,
         name,
         body,
         status_code=status_code,
-        headers=_HTML_HEADERS,
+        headers=headers,
     )
+
+
+def current_shop_user(request: Request):
+    """The signed-in shop user, or None when the cookie is missing or stale."""
+    try:
+        claims = read_request_session(request)
+    except SessionSecretError:
+        return None
+    if claims is None:
+        return None
+    try:
+        return load_active_user(claims.user_id, claims.tenant_id)
+    except Exception:
+        return None
+
+
+def _login_redirect(next_path: str) -> RedirectResponse:
+    target = "/login?next=" + quote(safe_next_path(next_path), safe="/?=&")
+    return RedirectResponse(target, status_code=303)
 
 
 async def _raw_form(request: Request) -> dict[str, str | list[str]]:
@@ -95,25 +144,127 @@ def privacy(request: Request, settings: SettingsDep):
     )
 
 
+@router.get("/login")
+def login_page(request: Request, settings: SettingsDep, next: str | None = None):
+    nxt = safe_next_path(next)
+    user = current_shop_user(request)
+    if user is not None:
+        return RedirectResponse(nxt, status_code=303)
+    return _page(
+        request,
+        "login.html",
+        {
+            "app_name": settings.app_name,
+            "next_path": nxt,
+            "error": None,
+            "email": "",
+            "shop_user": None,
+        },
+    )
+
+
+@router.post("/login")
+async def login_submit(request: Request, settings: SettingsDep):
+    form = await request.form()
+    email = str(form.get("email") or "")
+    password = str(form.get("password") or "")
+    nxt = safe_next_path(str(form.get("next") or "") or None)
+    try:
+        enforce_same_origin(request)
+        enforce_login_rate_limit(request, settings)
+        session_secret(settings)
+    except HTTPException as exc:
+        return _page(
+            request,
+            "login.html",
+            {
+                "app_name": settings.app_name,
+                "next_path": nxt,
+                "error": exc.detail if isinstance(exc.detail, str) else "Sign-in failed.",
+                "email": email,
+                "shop_user": None,
+            },
+            status_code=exc.status_code,
+            extra_headers=dict(exc.headers) if exc.headers else None,
+        )
+    except SessionSecretError:
+        return _page(
+            request,
+            "login.html",
+            {
+                "app_name": settings.app_name,
+                "next_path": nxt,
+                "error": "Sign-in is not configured.",
+                "email": email,
+                "shop_user": None,
+            },
+            status_code=503,
+        )
+    try:
+        user = authenticate_shop_user(email, password)
+    except Exception as exc:
+        raise_if_database_unavailable(exc)
+        raise
+    if user is None:
+        return _page(
+            request,
+            "login.html",
+            {
+                "app_name": settings.app_name,
+                "next_path": nxt,
+                "error": "Email or password is incorrect.",
+                "email": email,
+                "shop_user": None,
+            },
+            status_code=401,
+        )
+    token = issue_session_token(user.id, user.tenant_id, settings=settings)
+    response = RedirectResponse(nxt, status_code=303)
+    set_session_cookie(response, request, token, settings=settings)
+    return response
+
+
+@router.post("/logout")
+def logout(request: Request, settings: SettingsDep):
+    try:
+        enforce_same_origin(request)
+    except HTTPException:
+        return RedirectResponse("/", status_code=303)
+    response = RedirectResponse("/", status_code=303)
+    clear_session_cookie(response, request, settings=settings)
+    return response
+
+
 @router.get("/quotes")
 def quotes_page(request: Request, settings: SettingsDep):
-    return _page(request, "quotes.html", {"app_name": settings.app_name})
+    user = current_shop_user(request)
+    if user is None:
+        return _login_redirect("/quotes")
+    return _page(request, "quotes.html", {"app_name": settings.app_name, "shop_user": user})
 
 
 @router.get("/quotes/{quote_id}")
 def quote_detail_page(quote_id: int, request: Request, settings: SettingsDep):
+    user = current_shop_user(request)
+    if user is None:
+        return _login_redirect(f"/quotes/{quote_id}")
     return _page(
         request,
         "quote.html",
-        {"app_name": settings.app_name, "quote_id": quote_id},
+        {"app_name": settings.app_name, "quote_id": quote_id, "shop_user": user},
     )
 
 
 @router.api_route("/estimate", methods=["GET", "POST"])
 async def estimate(request: Request, settings: SettingsDep):
     pricing = request.method == "POST"
+    raw = await _raw_form(request)
+    user = current_shop_user(request)
+    if user is not None:
+        raw = dict(raw)
+        raw["tenant_id"] = user.tenant_id
     state = prepare_form(
-        await _raw_form(request),
+        raw,
         settings,
         price=pricing,
         prefill_book_price=not pricing,
@@ -154,6 +305,7 @@ async def estimate(request: Request, settings: SettingsDep):
             "errors": state.errors,
             "result": result,
             "request_payload": state.payload if result is not None else None,
+            "shop_user": user,
         },
         status_code=status_code,
     )

@@ -130,7 +130,16 @@ def test_alembic_upgrade_matches_models(tmp_path: Path) -> None:
     command.upgrade(cfg, "head")
     upgraded = make_engine(url)
     tables = set(inspect(upgraded).get_table_names())
-    assert {"tenants", "customers", "quotes", "api_keys", "supplier_catalogs"} <= tables
+    assert {
+        "tenants",
+        "customers",
+        "quotes",
+        "api_keys",
+        "supplier_catalogs",
+        "shop_users",
+    } <= tables
+    user_cols = {col["name"] for col in inspect(upgraded).get_columns("shop_users")}
+    assert {"tenant_id", "email", "password_hash", "is_active", "created_at"} <= user_cols
     quote_cols = {col["name"] for col in inspect(upgraded).get_columns("quotes")}
     assert {"price_list_id", "approved_at", "approved_by_key_id"} <= quote_cols
     key_cols = {col["name"] for col in inspect(upgraded).get_columns("api_keys")}

@@ -291,16 +291,21 @@
       data-placeholder-project="{{ placeholders.project }}"
       data-placeholder-address="{{ placeholders.address }}">
       <h2 id="save-heading">Save quote</h2>
-      <p>Saving and the PDF need the API key for this price book. The key stays in this browser tab and is sent only as a request header.</p>
+      {% if shop_user %}
+      <p>Save the quote to this shop, then finalize it and download the PDF.</p>
+      {% else %}
+      <p>Sign in to save this quote. Estimates can still be priced without an account.</p>
+      {% endif %}
       <noscript><p>Adding pieces and saving a quote need JavaScript. One piece can still be priced without it.</p></noscript>
-      <label for="api-key">API key</label>
-      <input id="api-key" type="password" autocomplete="off" spellcheck="false" autocapitalize="off">
       <div class="action-row">
         <button class="button" id="back-to-estimate" type="button">Back to estimate</button>
+        {% if shop_user %}
         <button class="button button-primary" id="save-quote" type="button">Save quote</button>
         <button class="button" id="finalize-quote" type="button">Finalize</button>
         <button class="button" id="download-pdf" type="button">Download PDF</button>
-        <button class="button button-quiet" id="forget-key" type="button">Forget key</button>
+        {% else %}
+        <a class="button button-primary" id="save-quote" href="/login?next=/estimate">Sign in to save</a>
+        {% endif %}
       </div>
       <p id="quote-status" role="status" aria-live="polite"></p>
       <p class="saved-link" id="saved-quote-link" hidden><a href="/quotes">View saved quotes</a></p>

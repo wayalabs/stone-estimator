@@ -1,9 +1,9 @@
 """Persistence: SQLAlchemy 2 models, tenant-scoped repository, and Postgres RLS.
 
-Every tenant-scoped table carries ``tenant_id``, including ``api_keys``.
-Application code reads and writes through ``TenantRepository``. On Postgres,
-``get_db`` and ``require_api_key`` bind ``app.tenant_id`` for the request so
-row-level security applies even when that repository is bypassed.
+Every tenant-scoped table carries ``tenant_id``, including ``api_keys`` and
+``shop_users``. Application code reads and writes through ``TenantRepository``.
+On Postgres, ``get_db`` and quote auth bind ``app.tenant_id`` for the request
+so row-level security applies even when that repository is bypassed.
 """
 
 from stone_estimator.db.deps import TenantContext, get_db, require_api_key

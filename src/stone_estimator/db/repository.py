@@ -109,16 +109,20 @@ class TenantRepository:
             raise NotFound(f"api key {key_id}")
         return row
 
-    def mark_approved(self, quote_id: int, api_key_id: int) -> QuoteRow:
+    def mark_approved(self, quote_id: int, api_key_id: int | None) -> QuoteRow:
         """Record approval on the row and on the frozen snapshot.
 
         The priced snapshot is not recomputed. The status change is a conditional
         update, and Postgres locks the row, so a second approval cannot replace
-        the first approver or timestamp.
+        the first approver or timestamp. ``api_key_id`` is null when a signed-in
+        shop user approves the quote.
         """
-        key = self.get_api_key(api_key_id)
-        if key.revoked_at is not None:
-            raise PermissionError("api key is revoked")
+        approved_by: int | None = None
+        if api_key_id is not None:
+            key = self.get_api_key(api_key_id)
+            if key.revoked_at is not None:
+                raise PermissionError("api key is revoked")
+            approved_by = key.id
         stmt = select(QuoteRow).where(QuoteRow.tenant_id == self.tenant_id, QuoteRow.id == quote_id)
         if self.session.get_bind().dialect.name == "postgresql":
             stmt = stmt.with_for_update()
@@ -139,7 +143,7 @@ class TenantRepository:
             .values(
                 status="approved",
                 approved_at=approved_at,
-                approved_by_key_id=key.id,
+                approved_by_key_id=approved_by,
                 snapshot=quote.model_dump(mode="json"),
             )
         )

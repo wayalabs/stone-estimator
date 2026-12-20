@@ -136,6 +136,25 @@ a { color: var(--green); }
   padding: 8px 2px;
 }
 
+.nav-signout { margin: 0; }
+
+.nav-button {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.login-page { padding: 18px 0 36px; max-width: 32rem; }
+
+.login-form {
+  background: var(--paper);
+  border-radius: 22px;
+  padding: 16px;
+  box-shadow: var(--shadow);
+  margin-top: 18px;
+}
+
 .nav-link.is-current {
   color: var(--ink);
   text-decoration: underline;
@@ -623,6 +642,8 @@ h2:focus:not(:focus-visible) {
     white-space: nowrap;
     border: 0;
   }
+  .wordmark span { display: none; }
+  .site-nav { gap: 10px; }
 }
 
 @media (min-width: 700px) {
@@ -633,6 +654,7 @@ h2:focus:not(:focus-visible) {
   .button-primary, .button-quiet, #add-piece { width: auto; }
   .hero-actions .button-primary { min-width: 220px; }
   .action-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .site-nav { gap: 16px; }
   .wizard-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .quote-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

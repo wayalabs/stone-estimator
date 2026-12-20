@@ -4,23 +4,12 @@
   <div class="wrap quotes-page">
     <p class="eyebrow">Quotes</p>
     <h1>Saved quotes</h1>
-    <p class="lede">Open a quote, finalize it, or download the PDF. The list uses the API key for this price book.</p>
-
-    <section class="save" id="quotes-auth" aria-labelledby="quotes-key-heading">
-      <h2 id="quotes-key-heading">API key</h2>
-      <p>The key stays in this browser tab and is sent only as a request header.</p>
-      <label for="api-key">API key</label>
-      <input id="api-key" type="password" autocomplete="off" spellcheck="false" autocapitalize="off">
-      <div class="action-row">
-        <button class="button button-primary" id="load-quotes" type="button">Load quotes</button>
-        <button class="button button-quiet" id="forget-key" type="button">Forget key</button>
-      </div>
-      <p id="quotes-status" role="status" aria-live="polite"></p>
-    </section>
+    <p class="lede">Open a quote, finalize it, or download the PDF.</p>
+    <p id="quotes-status" role="status" aria-live="polite"></p>
 
     <section class="quote-list-wrap" aria-labelledby="quote-list-heading">
       <h2 id="quote-list-heading">Your quotes</h2>
-      <p class="hint" id="quote-list-empty">Enter the API key to load saved quotes.</p>
+      <p class="hint" id="quote-list-empty">Loading saved quotes.</p>
       <ul class="quote-list" id="quote-list"></ul>
     </section>
   </div>
