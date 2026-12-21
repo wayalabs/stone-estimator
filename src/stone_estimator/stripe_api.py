@@ -24,6 +24,8 @@ logger = logging.getLogger(__name__)
 STRIPE_API = "https://api.stripe.com/v1"
 REQUEST_TIMEOUT_SECONDS = 15
 SIGNATURE_TOLERANCE_SECONDS = 300
+# Cloudflare and other WAFs reject Python-urllib's default User-Agent.
+HTTP_USER_AGENT = "inchquote-stone-estimator/1.0"
 
 StripeRequest = Callable[[str, str, dict[str, str] | None], dict[str, Any]]
 
@@ -156,6 +158,7 @@ def stripe_request(
         headers={
             "Authorization": f"Bearer {secret}",
             "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": HTTP_USER_AGENT,
         },
     )
     try:
