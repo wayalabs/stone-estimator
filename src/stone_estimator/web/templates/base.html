@@ -3,23 +3,32 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1e4638">
-  <meta name="description" content="{{ app_name }} gives instant ballpark countertop estimates, good better and best options, and branded PDF quotes.">
+  <meta name="theme-color" content="#161616">
+  <meta name="description" content="{{ app_name }} gives instant ballpark countertop estimates, good better and best options, and branded PDF quotes. Quote faster. Win more jobs.">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('static', path='favicon.ico') }}" sizes="any">
   <link rel="icon" href="{{ url_for('static', path='favicon.svg') }}" type="image/svg+xml">
+  <link rel="icon" href="{{ url_for('static', path='favicon-32x32.png') }}" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="{{ url_for('static', path='apple-touch-icon.png') }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ app_name }}">
+  <meta property="og:title" content="{% block og_title %}{{ app_name }}{% endblock %}">
+  <meta property="og:description" content="Quote faster. Win more jobs. Countertop and stone estimating built for shops.">
+  <meta property="og:image" content="{{ request.base_url }}static/brand/png/og-card.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ self.og_title() }}">
+  <meta name="twitter:description" content="Quote faster. Win more jobs. Countertop and stone estimating built for shops.">
+  <meta name="twitter:image" content="{{ request.base_url }}static/brand/png/og-card.png">
+  <link rel="stylesheet" href="{{ url_for('static', path='brand/tokens/brand-tokens.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="wrap header-row">
-      <a class="wordmark" href="/">
-        <svg class="mark" viewBox="0 0 22 16" aria-hidden="true">
-          <rect width="22" height="3" rx="1" fill="#1e4638"/>
-          <rect y="6.5" width="22" height="3" rx="1" fill="#8a4b28"/>
-          <rect y="13" width="22" height="3" rx="1" fill="#1c1714"/>
-        </svg>
-        <span>{{ app_name }}</span>
+      <a class="wordmark" href="/" aria-label="{{ app_name }}">
+        <img class="lockup" src="{{ url_for('static', path='brand/svg/inchquote-lockup-light.svg') }}" alt="" width="162" height="36">
+        <img class="mark" src="{{ url_for('static', path='brand/svg/inchquote-mark-light.svg') }}" alt="" width="32" height="32">
       </a>
       <nav class="site-nav" aria-label="Primary">
         <a class="nav-link{% if on_estimate %} is-current{% endif %}" href="/estimate"{% if on_estimate %} aria-current="page"{% endif %}>Estimate</a>

@@ -35,6 +35,7 @@ LAYOUT_PATHS = (
     "/quotes",
     "/quotes/1",
     "/privacy",
+    "/billing",
 )
 LEGEND_INSET_PX = 8
 

@@ -1,0 +1,71 @@
+/* Inchquote — Trade-Direct brand tokens */
+:root {
+  /* Color */
+  --iq-work-black: #161616;
+  --iq-charcoal: #232320;
+  --iq-concrete: #D9D6CF;
+  --iq-surface: #F5F4F0;
+  --iq-white: #FFFFFF;
+  --iq-copper: #C2622D;       /* primary accent / CTA */
+  --iq-copper-deep: #A04E22;  /* CTA hover, small white text on copper */
+  --iq-amber: #F2A900;       /* secondary highlight, pair with work-black text */
+  --iq-signal-green: #1F8A4C;/* won / approved */
+
+  /* Semantic */
+  --iq-bg: var(--iq-surface);
+  --iq-fg: var(--iq-work-black);
+  --iq-border: var(--iq-concrete);
+  --iq-accent: var(--iq-copper);
+  --iq-success: var(--iq-signal-green);
+
+  /* Typography */
+  --iq-font-display: "Barlow Condensed", "Archivo", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --iq-font-body: "Inter", system-ui, "Segoe UI", Roboto, sans-serif;
+
+  /* Shape */
+  --iq-radius: 4px;          /* hard-edged, trade feel */
+  --iq-chamfer: 10px;
+}
+
+.iq-display {
+  font-family: var(--iq-font-display);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  line-height: 1;
+}
+
+.iq-body {
+  font-family: var(--iq-font-body);
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.iq-num,
+.iq-price,
+.iq-dimension {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.iq-btn-primary {
+  font-family: var(--iq-font-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--iq-copper);
+  color: var(--iq-white);
+  border: 0;
+  border-radius: var(--iq-radius);
+}
+.iq-btn-primary:hover { background: var(--iq-copper-deep); }
+
+.iq-pill-approved {
+  background: var(--iq-signal-green);
+  color: var(--iq-white);
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.iq-logo { color: var(--iq-work-black); }
+.iq-logo--on-dark { color: var(--iq-surface); }

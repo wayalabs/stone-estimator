@@ -24,7 +24,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "Stone Estimator"
+    app_name: str = "Inchquote"
     # Shown on the privacy page. Set STONE_ESTIMATOR_PRIVACY_CONTACT to a monitored mailbox.
     operator_name: str = "Wayalabs LLC"
     privacy_contact: str | None = None
@@ -68,7 +68,7 @@ class Settings(BaseSettings):
     login_rate_limit: int = Field(default=10, ge=0)
     # Resend API key for password-reset mail. Empty disables sending. Never commit a value.
     resend_api_key: str | None = None
-    # From address for password-reset mail, e.g. Stone Estimator <no-reply@wayalabs.com>.
+    # From address for password-reset mail, e.g. Inchquote <no-reply@wayalabs.com>.
     email_from: str | None = None
     # Public origin used in reset links. Empty falls back to the validated request origin.
     public_base_url: str | None = None

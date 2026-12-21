@@ -1,4 +1,4 @@
-# Stone Estimator
+# Inchquote
 
 Estimating and quoting for stone and countertop contractors. A job goes in (customer, material, pieces and square footage, edges, cutouts, backsplash, removal) and a priced, branded quote PDF comes out, approved by a person before it is sent.
 
