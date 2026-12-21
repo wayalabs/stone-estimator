@@ -181,6 +181,40 @@ class ShopUserRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+class PasswordResetTokenRow(Base):
+    """A one-time password reset. Only the SHA-256 hex digest of the token is stored.
+
+    The plaintext token is emailed once and never written to the database or logs.
+    ``used_at`` is set when the token is consumed or superseded. Lookup by hash
+    happens before the tenant is known, matching the shop-user login email path.
+    """
+
+    __tablename__ = "password_reset_tokens"
+    __table_args__ = (
+        UniqueConstraint("token_hash", name="uq_password_reset_tokens_token_hash"),
+        UniqueConstraint("tenant_id", "id", name="uq_password_reset_tokens_tenant_id_id"),
+        ForeignKeyConstraint(
+            ["tenant_id", "user_id"],
+            ["shop_users.tenant_id", "shop_users.id"],
+            name="fk_password_reset_tokens_user_same_tenant",
+            ondelete="CASCADE",
+        ),
+        Index("ix_password_reset_tokens_user_id", "user_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("tenants.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("shop_users.id", ondelete="CASCADE"), nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 class ApiKeyRow(Base):
     """A tenant API key. Only the sha256 of the full key is stored.
 

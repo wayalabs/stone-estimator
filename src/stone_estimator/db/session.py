@@ -20,7 +20,9 @@ from stone_estimator.sql_ident import require_ident
 
 TENANT_SETTING = "app.tenant_id"
 LOGIN_EMAIL_SETTING = "app.login_email"
+RESET_TOKEN_SETTING = "app.reset_token_hash"
 _TENANT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+_TOKEN_HASH = re.compile(r"^[0-9a-f]{64}$")
 
 _engine: Engine | None = None
 _factory: sessionmaker[Session] | None = None
@@ -84,6 +86,23 @@ def bind_login_email(session: Session, email: str) -> None:
             _apply_login_email(connection, cleaned)
 
 
+def bind_reset_token_hash(session: Session, token_hash: str) -> None:
+    """Allow a reset-token lookup by hash before the tenant is known.
+
+    Postgres row-level security on ``password_reset_tokens`` has a SELECT
+    policy that matches ``app.reset_token_hash``. Writes still need
+    ``app.tenant_id``.
+    """
+    cleaned = token_hash.strip().lower()
+    if _TOKEN_HASH.fullmatch(cleaned) is None:
+        raise ValueError("reset token hash is invalid")
+    session.info["reset_token_hash"] = cleaned
+    if session.in_transaction():
+        connection = session.connection()
+        if connection.dialect.name == "postgresql":
+            _apply_reset_token_hash(connection, cleaned)
+
+
 @contextmanager
 def open_tenant_session(factory: sessionmaker[Session], tenant_id: str) -> Iterator[Session]:
     """Open a session bound to one tenant. Commits on success, rolls back on error."""
@@ -105,6 +124,21 @@ def open_login_session(factory: sessionmaker[Session], email: str) -> Iterator[S
     session = factory()
     try:
         bind_login_email(session, email)
+        yield session
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+
+@contextmanager
+def open_reset_session(factory: sessionmaker[Session], token_hash: str) -> Iterator[Session]:
+    """Open a session that can read one password-reset token by hash."""
+    session = factory()
+    try:
+        bind_reset_token_hash(session, token_hash)
         yield session
         session.commit()
     except Exception:
@@ -158,6 +192,13 @@ def _apply_login_email(connection: Connection, email: str) -> None:
     ).scalar()
 
 
+def _apply_reset_token_hash(connection: Connection, token_hash: str) -> None:
+    connection.execute(
+        text("SELECT set_config(CAST(:setting AS text), CAST(:token_hash AS text), true)"),
+        {"setting": RESET_TOKEN_SETTING, "token_hash": token_hash},
+    ).scalar()
+
+
 def _on_transaction_begin(
     session: Session, transaction: SessionTransaction, connection: Connection
 ) -> None:
@@ -165,13 +206,21 @@ def _on_transaction_begin(
         return
     tenant_id = session.info.get("tenant_id")
     login_email = session.info.get("login_email")
+    reset_token_hash = session.info.get("reset_token_hash")
     if tenant_id:
         _apply_tenant_setting(connection, str(tenant_id))
         if login_email:
             _apply_login_email(connection, str(login_email))
+        if reset_token_hash:
+            _apply_reset_token_hash(connection, str(reset_token_hash))
         return
     if login_email:
         _apply_login_email(connection, str(login_email))
+        if reset_token_hash:
+            _apply_reset_token_hash(connection, str(reset_token_hash))
+        return
+    if reset_token_hash:
+        _apply_reset_token_hash(connection, str(reset_token_hash))
         return
     if transaction.nested:
         return

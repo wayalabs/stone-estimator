@@ -11,9 +11,28 @@ from fastapi.templating import Jinja2Templates
 
 from stone_estimator.api.estimate import run_estimate_check
 from stone_estimator.config import Settings, get_settings
-from stone_estimator.csrf import enforce_same_origin, safe_next_path
+from stone_estimator.csrf import enforce_same_origin, request_origin, safe_next_path
 from stone_estimator.db.deps import raise_if_database_unavailable
-from stone_estimator.ratelimit import enforce_login_rate_limit, enforce_public_rate_limit
+from stone_estimator.mail import (
+    MAIL_UNAVAILABLE,
+    MailNotConfigured,
+    get_email_sender,
+    require_mail_ready,
+    reset_link_base,
+)
+from stone_estimator.password_reset import (
+    INVALID_LINK,
+    NEUTRAL_MESSAGE,
+    consume_password_reset,
+    request_password_reset,
+    reset_token_is_usable,
+)
+from stone_estimator.passwords import normalize_email
+from stone_estimator.ratelimit import (
+    enforce_login_rate_limit,
+    enforce_public_rate_limit,
+    enforce_reset_rate_limit,
+)
 from stone_estimator.sessions import (
     SessionSecretError,
     clear_session_cookie,
@@ -66,7 +85,11 @@ def _page(
     body["on_estimate"] = path.startswith("/estimate")
     body["on_quotes"] = path.startswith("/quotes")
     body["on_home"] = path == "/"
-    body["on_login"] = path.startswith("/login")
+    body["on_login"] = (
+        path.startswith("/login")
+        or path.startswith("/forgot-password")
+        or path.startswith("/reset-password")
+    )
     headers = dict(_HTML_HEADERS)
     if extra_headers:
         headers.update(extra_headers)
@@ -151,11 +174,19 @@ def privacy(request: Request, settings: SettingsDep):
 
 
 @router.get("/login")
-def login_page(request: Request, settings: SettingsDep, next: str | None = None):
+def login_page(
+    request: Request,
+    settings: SettingsDep,
+    next: str | None = None,
+    reset: str | None = None,
+):
     nxt = safe_next_path(next)
     user = current_shop_user(request, settings)
     if user is not None:
         return RedirectResponse(nxt, status_code=303)
+    notice = None
+    if reset == "1":
+        notice = "Password updated. Sign in with your new password."
     return _page(
         request,
         "login.html",
@@ -163,6 +194,7 @@ def login_page(request: Request, settings: SettingsDep, next: str | None = None)
             "app_name": settings.app_name,
             "next_path": nxt,
             "error": None,
+            "notice": notice,
             "email": "",
             "shop_user": None,
         },
@@ -187,6 +219,7 @@ async def login_submit(request: Request, settings: SettingsDep):
                 "app_name": settings.app_name,
                 "next_path": nxt,
                 "error": exc.detail if isinstance(exc.detail, str) else "Sign-in failed.",
+                "notice": None,
                 "email": email,
                 "shop_user": None,
             },
@@ -201,6 +234,7 @@ async def login_submit(request: Request, settings: SettingsDep):
                 "app_name": settings.app_name,
                 "next_path": nxt,
                 "error": "Sign-in is not configured.",
+                "notice": None,
                 "email": email,
                 "shop_user": None,
             },
@@ -219,6 +253,7 @@ async def login_submit(request: Request, settings: SettingsDep):
                 "app_name": settings.app_name,
                 "next_path": nxt,
                 "error": "Email or password is incorrect.",
+                "notice": None,
                 "email": email,
                 "shop_user": None,
             },
@@ -239,6 +274,200 @@ def logout(request: Request, settings: SettingsDep):
     response = RedirectResponse("/", status_code=303)
     clear_session_cookie(response, request, settings=settings)
     return response
+
+
+def _forgot_page(
+    request: Request,
+    settings: Settings,
+    *,
+    error: str | None = None,
+    notice: str | None = None,
+    email: str = "",
+    status_code: int = 200,
+    extra_headers: dict[str, str] | None = None,
+):
+    return _page(
+        request,
+        "forgot_password.html",
+        {
+            "app_name": settings.app_name,
+            "error": error,
+            "notice": notice,
+            "email": email,
+            "shop_user": None,
+        },
+        status_code=status_code,
+        extra_headers=extra_headers,
+    )
+
+
+def _reset_page(
+    request: Request,
+    settings: Settings,
+    *,
+    token: str,
+    error: str | None = None,
+    usable: bool,
+    status_code: int = 200,
+    extra_headers: dict[str, str] | None = None,
+):
+    return _page(
+        request,
+        "reset_password.html",
+        {
+            "app_name": settings.app_name,
+            "error": error,
+            "token": token if usable else "",
+            "usable": usable,
+            "shop_user": None,
+        },
+        status_code=status_code,
+        extra_headers=extra_headers,
+    )
+
+
+@router.get("/forgot-password")
+def forgot_password_page(request: Request, settings: SettingsDep):
+    user = current_shop_user(request, settings)
+    if user is not None:
+        return RedirectResponse("/estimate", status_code=303)
+    return _forgot_page(request, settings)
+
+
+@router.post("/forgot-password")
+async def forgot_password_submit(request: Request, settings: SettingsDep):
+    form = await request.form()
+    email = str(form.get("email") or "")[:320]
+    try:
+        enforce_same_origin(request)
+        enforce_reset_rate_limit(request, settings)
+        require_mail_ready(settings)
+        normalize_email(email)
+        base_url = reset_link_base(settings, request_origin(request))
+    except HTTPException as exc:
+        return _forgot_page(
+            request,
+            settings,
+            error=exc.detail if isinstance(exc.detail, str) else "That request could not be sent.",
+            email=email,
+            status_code=exc.status_code,
+            extra_headers=dict(exc.headers) if exc.headers else None,
+        )
+    except MailNotConfigured:
+        return _forgot_page(
+            request,
+            settings,
+            error=MAIL_UNAVAILABLE,
+            email=email,
+            status_code=503,
+        )
+    except ValueError:
+        return _forgot_page(
+            request,
+            settings,
+            error="Enter a valid email address.",
+            email=email,
+            status_code=422,
+        )
+    try:
+        request_password_reset(
+            email,
+            settings=settings,
+            sender=get_email_sender(settings),
+            base_url=base_url,
+        )
+    except MailNotConfigured:
+        return _forgot_page(
+            request,
+            settings,
+            error=MAIL_UNAVAILABLE,
+            email=email,
+            status_code=503,
+        )
+    except Exception as exc:
+        raise_if_database_unavailable(exc)
+        raise
+    return _forgot_page(request, settings, notice=NEUTRAL_MESSAGE, email="")
+
+
+@router.get("/reset-password")
+def reset_password_page(request: Request, settings: SettingsDep, token: str | None = None):
+    raw = (token or "").strip()
+    try:
+        enforce_reset_rate_limit(request, settings)
+        usable = bool(raw) and reset_token_is_usable(raw, settings=settings)
+    except HTTPException as exc:
+        return _reset_page(
+            request,
+            settings,
+            token="",
+            error=exc.detail if isinstance(exc.detail, str) else INVALID_LINK,
+            usable=False,
+            status_code=exc.status_code,
+            extra_headers=dict(exc.headers) if exc.headers else None,
+        )
+    except Exception as exc:
+        raise_if_database_unavailable(exc)
+        raise
+    if not usable:
+        return _reset_page(
+            request,
+            settings,
+            token="",
+            error=INVALID_LINK,
+            usable=False,
+            status_code=400,
+        )
+    return _reset_page(request, settings, token=raw, usable=True)
+
+
+@router.post("/reset-password")
+async def reset_password_submit(request: Request, settings: SettingsDep):
+    form = await request.form()
+    token = str(form.get("token") or "").strip()[:128]
+    password = str(form.get("password") or "")[:200]
+    confirmation = str(form.get("password_confirm") or "")[:200]
+    try:
+        enforce_same_origin(request)
+        enforce_reset_rate_limit(request, settings)
+    except HTTPException as exc:
+        usable = False
+        try:
+            usable = bool(token) and reset_token_is_usable(token, settings=settings)
+        except Exception:
+            usable = False
+        return _reset_page(
+            request,
+            settings,
+            token=token,
+            error=exc.detail if isinstance(exc.detail, str) else "That request could not be sent.",
+            usable=usable,
+            status_code=exc.status_code,
+            extra_headers=dict(exc.headers) if exc.headers else None,
+        )
+    try:
+        consume_password_reset(token, password, confirmation, settings=settings)
+    except ValueError as exc:
+        message = str(exc) if str(exc) else INVALID_LINK
+        usable = message != INVALID_LINK
+        if usable:
+            try:
+                usable = reset_token_is_usable(token, settings=settings)
+            except Exception as db_exc:
+                raise_if_database_unavailable(db_exc)
+                raise
+        return _reset_page(
+            request,
+            settings,
+            token=token,
+            error=message,
+            usable=usable,
+            status_code=400 if message == INVALID_LINK else 422,
+        )
+    except Exception as exc:
+        raise_if_database_unavailable(exc)
+        raise
+    return RedirectResponse("/login?reset=1", status_code=303)
 
 
 @router.get("/quotes")

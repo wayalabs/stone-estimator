@@ -57,6 +57,7 @@ class SlidingWindowLimiter:
 
 _limiter: SlidingWindowLimiter | None = None
 _login_limiter: SlidingWindowLimiter | None = None
+_reset_limiter: SlidingWindowLimiter | None = None
 
 
 def get_limiter(limit: int) -> SlidingWindowLimiter:
@@ -73,10 +74,18 @@ def get_login_limiter(limit: int) -> SlidingWindowLimiter:
     return _login_limiter
 
 
+def get_reset_limiter(limit: int) -> SlidingWindowLimiter:
+    global _reset_limiter
+    if _reset_limiter is None or _reset_limiter.limit != limit:
+        _reset_limiter = SlidingWindowLimiter(limit)
+    return _reset_limiter
+
+
 def reset_limiter() -> None:
-    global _limiter, _login_limiter
+    global _limiter, _login_limiter, _reset_limiter
     _limiter = None
     _login_limiter = None
+    _reset_limiter = None
 
 
 def client_address(request: Request, settings: Settings) -> str:
@@ -117,5 +126,23 @@ def enforce_login_rate_limit(request: Request, settings: Settings) -> None:
         raise HTTPException(
             status_code=429,
             detail="Too many sign-in attempts from this address. Try again in a minute.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
+def enforce_reset_rate_limit(request: Request, settings: Settings) -> None:
+    """Raise 429 when this client is over the password-reset limit.
+
+    The numeric cap matches shop sign-in. The counter is separate so a burst
+    of reset requests cannot lock a user out of ``/login``.
+    """
+    limit = settings.login_rate_limit
+    if limit <= 0:
+        return
+    retry_after = get_reset_limiter(limit).hit(client_address(request, settings))
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many password-reset attempts from this address. Try again in a minute.",
             headers={"Retry-After": str(retry_after)},
         )

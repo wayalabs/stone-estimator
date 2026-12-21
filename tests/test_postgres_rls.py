@@ -207,8 +207,8 @@ def seed(pg: Postgres) -> Iterator[Seed]:
     with pg.admin.begin() as conn:
         conn.execute(
             text(
-                "TRUNCATE shop_users, api_keys, quotes, customers, tenant_pricebooks, "
-                "tenant_brand_files, tenants RESTART IDENTITY CASCADE"
+                "TRUNCATE password_reset_tokens, shop_users, api_keys, quotes, customers, "
+                "tenant_pricebooks, tenant_brand_files, tenants RESTART IDENTITY CASCADE"
             )
         )
 
@@ -528,6 +528,7 @@ def test_force_rls_applies_to_non_superuser_owner(pg: Postgres, seed: Seed) -> N
     tables = (
         "api_keys",
         "customers",
+        "password_reset_tokens",
         "quotes",
         "shop_users",
         "supplier_catalogs",
@@ -669,6 +670,81 @@ def test_job_type_defaults_and_is_constrained_on_postgres(pg: Postgres, seed: Se
         )
 
 
+def test_password_reset_tokens_follow_tenant_rls_and_hash_lookup(pg: Postgres, seed: Seed) -> None:
+    del seed
+    with pg.admin.begin() as conn:
+        users = conn.execute(
+            text(
+                """
+                INSERT INTO shop_users (
+                    tenant_id, email, password_hash, is_active, created_at
+                ) VALUES
+                    ('tenant-a', 'a@example.com', 'scrypt$1', true, CURRENT_TIMESTAMP),
+                    ('tenant-b', 'b@example.com', 'scrypt$1', true, CURRENT_TIMESTAMP)
+                RETURNING tenant_id, id
+                """
+            )
+        ).all()
+        ids = {row.tenant_id: row.id for row in users}
+        hash_a = "a" * 64
+        hash_b = "b" * 64
+        conn.execute(
+            text(
+                """
+                INSERT INTO password_reset_tokens (
+                    tenant_id, user_id, token_hash, expires_at, created_at
+                ) VALUES
+                    ('tenant-a', :a_id, :hash_a,
+                     CURRENT_TIMESTAMP + interval '30 minutes', CURRENT_TIMESTAMP),
+                    ('tenant-b', :b_id, :hash_b,
+                     CURRENT_TIMESTAMP + interval '30 minutes', CURRENT_TIMESTAMP)
+                """
+            ),
+            {
+                "a_id": ids["tenant-a"],
+                "b_id": ids["tenant-b"],
+                "hash_a": hash_a,
+                "hash_b": hash_b,
+            },
+        )
+    with pg.app.connect() as conn:
+        conn.execute(
+            text("SELECT set_config('app.reset_token_hash', CAST(:digest AS text), true)"),
+            {"digest": hash_a},
+        )
+        rows = conn.execute(text("SELECT tenant_id, token_hash FROM password_reset_tokens")).all()
+        assert rows == [("tenant-a", hash_a)]
+        with pytest.raises(DBAPIError, match="row-level security"):
+            conn.execute(
+                text(
+                    """
+                    UPDATE password_reset_tokens
+                    SET used_at = CURRENT_TIMESTAMP
+                    WHERE token_hash = :digest
+                    """
+                ),
+                {"digest": hash_a},
+            )
+    with _bound(pg.app, "tenant-a") as conn:
+        seen = conn.execute(text("SELECT tenant_id FROM password_reset_tokens")).scalars().all()
+        assert seen == ["tenant-a"]
+        with pytest.raises(DBAPIError, match="row-level security"):
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO password_reset_tokens (
+                        tenant_id, user_id, token_hash, expires_at, created_at
+                    ) VALUES (
+                        'tenant-b', :user_id,
+                        :digest,
+                        CURRENT_TIMESTAMP + interval '30 minutes', CURRENT_TIMESTAMP
+                    )
+                    """
+                ),
+                {"user_id": ids["tenant-b"], "digest": "c" * 64},
+            )
+
+
 def test_alembic_downgrade_removes_policies_and_upgrade_restores_them(pg: Postgres) -> None:
     def policies(engine: Engine) -> set[str]:
         with engine.connect() as conn:
@@ -688,6 +764,7 @@ def test_alembic_downgrade_removes_policies_and_upgrade_restores_them(pg: Postgr
     assert policies(pg.admin) == {
         "api_keys",
         "customers",
+        "password_reset_tokens",
         "quotes",
         "shop_users",
         "supplier_catalogs",
@@ -705,6 +782,7 @@ def test_alembic_downgrade_removes_policies_and_upgrade_restores_them(pg: Postgr
         assert "tenant_pricebooks" not in tables
         assert "tenant_brand_files" not in tables
         assert "shop_users" not in tables
+        assert "password_reset_tokens" not in tables
         command.downgrade(pg.alembic, "base")
         assert set(inspect(pg.admin).get_table_names()) <= {"alembic_version"}
     finally:
@@ -712,6 +790,7 @@ def test_alembic_downgrade_removes_policies_and_upgrade_restores_them(pg: Postgr
     assert policies(pg.admin) == {
         "api_keys",
         "customers",
+        "password_reset_tokens",
         "quotes",
         "shop_users",
         "supplier_catalogs",

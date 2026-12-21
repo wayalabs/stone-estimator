@@ -36,6 +36,10 @@ def enforce_same_origin(request: Request) -> None:
     referer = request.headers.get("referer")
     if referer and origin_allowed(request, referer):
         return
+    # no-referrer omits Referer and can make Chrome send Origin: null. Browsers
+    # still send Sec-Fetch-Site, which a cross-site form cannot forge.
+    if request.headers.get("sec-fetch-site") == "same-origin":
+        return
     raise HTTPException(status_code=403, detail=CSRF_DETAIL)
 
 

@@ -137,9 +137,19 @@ def test_alembic_upgrade_matches_models(tmp_path: Path) -> None:
         "api_keys",
         "supplier_catalogs",
         "shop_users",
+        "password_reset_tokens",
     } <= tables
     user_cols = {col["name"] for col in inspect(upgraded).get_columns("shop_users")}
     assert {"tenant_id", "email", "password_hash", "is_active", "created_at"} <= user_cols
+    reset_cols = {col["name"] for col in inspect(upgraded).get_columns("password_reset_tokens")}
+    assert {
+        "tenant_id",
+        "user_id",
+        "token_hash",
+        "expires_at",
+        "used_at",
+        "created_at",
+    } <= reset_cols
     quote_cols = {col["name"] for col in inspect(upgraded).get_columns("quotes")}
     assert {"price_list_id", "approved_at", "approved_by_key_id"} <= quote_cols
     key_cols = {col["name"] for col in inspect(upgraded).get_columns("api_keys")}
