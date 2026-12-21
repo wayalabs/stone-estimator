@@ -34,6 +34,7 @@ def _job(**extra: object) -> dict[str, object]:
         "customer_type": "homeowner",
         "customer_relationship": "repeat",
         "installed_price": "55.00",
+        "quartz_disclosure_acknowledged": "true",
     }
     body.update(extra)
     return body
@@ -88,7 +89,8 @@ def test_t001_book_price_is_loaded_without_internal_rates() -> None:
     marble = next(price for price in state.book_prices if price.category == "marble")
     assert quartz.min_dollars == "60.00"
     assert quartz.max_dollars == "78.00"
-    assert marble.min_dollars is None
+    assert marble.min_dollars == "72.00"
+    assert marble.max_dollars == "160.00"
     assert state.values["installed_price"] == "60.00"
     assert state.price_list_id == "2026-11"
     sink = next(addon for addon in state.addons if addon.code == "kitchen_sink_cutout")

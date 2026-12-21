@@ -767,6 +767,107 @@ h2:focus:not(:focus-visible) {
   .quote-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+.disclosure-modal {
+  width: min(100% - 24px, 32rem);
+  max-width: calc(100% - 24px);
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+}
+
+.disclosure-modal::backdrop {
+  background: rgba(28, 23, 20, 0.55);
+}
+
+.disclosure-modal-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px 16px 16px;
+  max-height: calc(100dvh - 24px);
+  overflow: hidden;
+}
+
+.disclosure-modal h2,
+.quartz-disclosure-fallback h2,
+.disclosure-note h3 {
+  margin-top: 0;
+}
+
+.disclosure-modal h2 {
+  flex: 0 0 auto;
+}
+
+#quartz-disclosure-copy {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.disclosure-modal-actions {
+  flex: 0 0 auto;
+  padding-top: 4px;
+}
+
+.disclosure-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 8px 0;
+}
+
+.disclosure-check input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 0.2rem;
+  flex: 0 0 auto;
+}
+
+.disclosure-modal .button,
+.disclosure-modal .button-primary {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.disclosure-note {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--good);
+}
+
+.js .quartz-disclosure-fallback { display: none; }
+
+html:not(.js) .disclosure-modal { display: none; }
+
+@media (max-width: 520px) {
+  .disclosure-modal {
+    width: calc(100% - 16px);
+    max-width: calc(100% - 16px);
+  }
+  .disclosure-modal-card { padding: 12px 12px 10px; }
+  .disclosure-modal h2 { font-size: 1.15rem; margin-bottom: 0.35rem; }
+  .disclosure-modal p { margin: 0.35rem 0; font-size: 0.95rem; }
+  .disclosure-modal .button,
+  .disclosure-modal .button-primary { min-height: 44px; padding: 10px 14px; }
+}
+
+@media (max-height: 560px) {
+  .disclosure-modal-card { padding: 10px 12px 8px; }
+  .disclosure-modal h2 { margin-bottom: 0.2rem; }
+  .disclosure-modal p { margin: 0.22rem 0; font-size: 0.88rem; line-height: 1.35; }
+  .disclosure-check { margin: 6px 0; }
+  .disclosure-modal .button,
+  .disclosure-modal .button-primary { min-height: 42px; margin-top: 4px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }

@@ -18,7 +18,7 @@ price_lists:
       granite:   {thickness: 3cm, min_cents_per_sq_ft: 5200, max_cents_per_sq_ft: 6200}
       quartz:    {thickness: 3cm, min_cents_per_sq_ft: 6000, max_cents_per_sq_ft: 7800}
       quartzite: {thickness: 3cm, min_cents_per_sq_ft: 7200, max_cents_per_sq_ft: 16000}
-      marble:    {thickness: 3cm, min_cents_per_sq_ft: null, max_cents_per_sq_ft: null}  # band TBD
+      marble:    {thickness: 3cm, min_cents_per_sq_ft: null, max_cents_per_sq_ft: null}  # band TBD; estimator uses the quartzite sell band
       # chevron: intentionally absent until its category and price are defined (open item)
     addons:
       kitchen_sink_cutout:   {description: "Kitchen undermount sink cutout", unit_price_cents: 15000}

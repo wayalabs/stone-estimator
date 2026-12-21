@@ -306,6 +306,7 @@ def test_forbidden_shop_name_never_reaches_the_estimate(
         "thickness": "3cm",
         "customer_type": "homeowner",
         "customer_relationship": "repeat",
+        "quartz_disclosure_acknowledged": "true",
     }
     page = client.post("/estimate", data=body, headers={"Origin": "http://testserver"})
     checked = client.post(
@@ -321,6 +322,7 @@ def test_forbidden_shop_name_never_reaches_the_estimate(
             "pieces": [{"area": "Kitchen", "label": "Run", "length_in": 96, "depth_in": 60}],
             "customer_type": "homeowner",
             "customer_relationship": "repeat",
+            "quartz_disclosure_acknowledged": True,
         },
     )
     assert page.status_code == 200

@@ -66,7 +66,7 @@ Founding-customer offer (suggestion): early contractors lock their launch price 
 
 Stone countertops only: **quartz, granite, quartzite, marble, and Chevron.** Chevron's category and price band are not defined yet (open question).
 
-**Corian rule (core):** a Corian spec is quoted as a Carrara-look quartz equal by default. A per-job override quotes the specified material as written.
+**Materials:** natural stone and quartz only. Corian and solid surface are not estimated.
 
 ### Flow
 
@@ -104,7 +104,7 @@ The shop form shows the price book's customer sell band (low end prefilled) and 
 
 These belong to the Urban Stone tenant or to a single job, using the same override pattern:
 
-- **Corian exception:** the Nov 12 Corian bid (via Hallmark) was a one-customer exception, not a rule. Handled with the per-job material override.
+- **Unsupported materials:** Corian and solid surface are rejected on new estimates. Historical stored quotes stay readable.
 - **Free sink promotion:** Urban Stone's free stainless sink for kitchens of at least 50 sq ft, 18-gauge only. Stored as that tenant's override; nothing sink-specific is in the core pricing.
 - **Branding note:** each tenant's quote branding lives only in its own branding config, outside the codebase, and is applied when the PDF is rendered.
 
@@ -356,7 +356,7 @@ Current tree (`main`, plus the shop UI and catalog import on the open branch):
 │   ├── web/                    # shop pages, inch intake, book prices
 │   └── pipeline/
 │       ├── models.py           # QuoteRequest, LineItem, Quote, BrandProfile, enums
-│       ├── materials.py        # Corian default rule
+│       ├── materials.py        # reject Corian and solid surface
 │       ├── terms.py            # deposit templates and installment math
 │       ├── pricebook.py        # PriceBook model and loader
 │       ├── pricing.py          # rate and cost-plus pricing, integer cents

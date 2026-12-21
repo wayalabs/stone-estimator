@@ -28,6 +28,7 @@ def body(**kw):
         "thickness": "3cm",
         "sq_ft_override": 40,
         "rate_cents_per_sq_ft": 5500,
+        "quartz_disclosure_acknowledged": True,
     }
     base.update(kw)
     return base
@@ -52,30 +53,22 @@ def test_check_returns_priced_estimate(client: TestClient) -> None:
     assert data["card_option"]["fee_cents"] == 5_750
 
 
-def test_check_corian_substitution_warning(client: TestClient) -> None:
-    r = client.post(
-        "/v1/estimate/check",
-        json=body(material_category="other", material_name="Corian X", specified_material="Corian"),
-    )
-    data = r.json()
-    assert data["material"] == "Carrara-look quartz"
-    assert "material_substituted" in {w["code"] for w in data["warnings"]}
-
-
-def test_check_corian_override_keeps_material(client: TestClient) -> None:
-    r = client.post(
-        "/v1/estimate/check",
-        json=body(
+def test_check_rejects_corian_and_solid_surface(client: TestClient) -> None:
+    for payload in (
+        body(material_name="Corian X", specified_material="Corian"),
+        body(material_category="quartz", material_name="Solid Surface White"),
+        body(
             material_category="marble",
-            material_name="Corian Glacier",
-            specified_material="Corian",
+            material_name="Example",
+            specified_material="solid-surface",
             material_override=True,
             rate_cents_per_sq_ft=7000,
         ),
-    )
-    data = r.json()
-    assert data["material"] == "Corian Glacier"
-    assert "material_substituted" not in {w["code"] for w in data["warnings"]}
+    ):
+        response = client.post("/v1/estimate/check", json=payload)
+        assert response.status_code == 422
+        assert "natural stone and quartz only" in response.json()["detail"].lower()
+        assert "corian" in response.json()["detail"].lower()
 
 
 def test_check_small_job_lump_sum(client: TestClient) -> None:

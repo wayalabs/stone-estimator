@@ -20,6 +20,15 @@ from pydantic import ValidationError
 
 from stone_estimator.config import Settings
 from stone_estimator.db.session import validate_tenant_id
+from stone_estimator.pipeline.disclosure import (
+    QUARTZ_DISCLOSURE_REQUIRED,
+    acknowledged_flag,
+    is_quartz_category,
+)
+from stone_estimator.pipeline.materials import (
+    UNSUPPORTED_MATERIAL_MESSAGE,
+    is_solid_surface_spec,
+)
 from stone_estimator.pipeline.models import (
     CustomerRelationship,
     CustomerType,
@@ -195,6 +204,9 @@ def _base_values(raw: Mapping[str, object], settings: Settings) -> dict[str, str
         "project_address": _text(raw, "project_address"),
         "project_state": _text(raw, "project_state").upper(),
         "installed_price": _text(raw, "installed_price"),
+        "quartz_disclosure_acknowledged": (
+            "true" if acknowledged_flag(raw.get("quartz_disclosure_acknowledged")) else ""
+        ),
     }
 
 
@@ -343,7 +355,7 @@ def _book_view(
         return [], [], ""
     prices: list[BookPrice] = []
     for category in _MATERIALS:
-        band = price_list.materials.get(category)
+        band = price_list.material_band(category)
         label = _MATERIAL_LABELS[category]
         if band is None or band.min_cents_per_sq_ft is None or band.max_cents_per_sq_ft is None:
             prices.append(BookPrice(category.value, label, None, None, None))
@@ -472,6 +484,14 @@ def prepare_form(
         _limited(values[key], label, errors)
     _choice(values["material_category"], {item.value for item in _MATERIALS}, "material", errors)
     _choice(values["thickness"], set(_THICKNESS), "thickness", errors)
+    if is_solid_surface_spec(values["material_name"], values["material_category"]):
+        errors.append(UNSUPPORTED_MATERIAL_MESSAGE)
+    if (
+        price
+        and is_quartz_category(values["material_category"])
+        and values["quartz_disclosure_acknowledged"] != "true"
+    ):
+        errors.append(QUARTZ_DISCLOSURE_REQUIRED)
     _choice(values["job_type"], _STONE_JOB_TYPE_VALUES, "job type", errors)
     _choice(
         values["customer_type"],
@@ -556,6 +576,8 @@ def _with_request(state: FormState, parsed: list[dict]) -> FormState:
         data["project_state"] = values["project_state"]
     if rate is not None:
         data["rate_cents_per_sq_ft"] = rate
+    if is_quartz_category(values["material_category"]):
+        data["quartz_disclosure_acknowledged"] = True
     try:
         request = QuoteRequest.model_validate(data)
     except ValidationError:
@@ -577,6 +599,7 @@ def _with_request(state: FormState, parsed: list[dict]) -> FormState:
         "customer_relationship",
         "addons",
         "rate_cents_per_sq_ft",
+        "quartz_disclosure_acknowledged",
     }
     state.request = request
     state.payload = request.model_dump(mode="json", include=include, exclude_none=True)

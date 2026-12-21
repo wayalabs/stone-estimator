@@ -1,32 +1,29 @@
-from stone_estimator.pipeline.materials import CORIAN_SUBSTITUTE_NAME, resolve_material
+import pytest
+
+from stone_estimator.pipeline.materials import (
+    UNSUPPORTED_MATERIAL_MESSAGE,
+    UnsupportedMaterialError,
+    resolve_material,
+)
 from stone_estimator.pipeline.models import MaterialCategory
 
 
-def test_corian_spec_defaults_to_carrara_look_quartz() -> None:
-    result = resolve_material(
-        MaterialCategory.OTHER, "Corian Example White", specified_material="Corian"
-    )
-    assert result.category is MaterialCategory.QUARTZ
-    assert result.name == CORIAN_SUBSTITUTE_NAME
-    assert result.substituted is True
-    assert "Corian" in result.note
+def test_solid_surface_and_corian_are_rejected() -> None:
+    with pytest.raises(UnsupportedMaterialError, match="natural stone and quartz only"):
+        resolve_material(MaterialCategory.QUARTZ, "Corian Example White")
+    with pytest.raises(UnsupportedMaterialError, match="Corian and solid surface"):
+        resolve_material(MaterialCategory.OTHER, "Example", specified_material="DuPont CORIAN")
+    with pytest.raises(UnsupportedMaterialError):
+        resolve_material(
+            MaterialCategory.MARBLE,
+            "Solid Surface Glacier",
+            specified_material="solid-surface",
+            override=True,
+        )
+    assert "Corian" in UNSUPPORTED_MATERIAL_MESSAGE
 
 
-def test_corian_match_is_case_insensitive() -> None:
-    result = resolve_material(MaterialCategory.OTHER, "x", specified_material="DuPont CORIAN")
-    assert result.substituted is True
-
-
-def test_corian_override_keeps_specified_material() -> None:
-    result = resolve_material(
-        MaterialCategory.OTHER, "Corian Glacier White", specified_material="Corian", override=True
-    )
-    assert result.category is MaterialCategory.OTHER
-    assert result.name == "Corian Glacier White"
-    assert result.substituted is False
-
-
-def test_non_corian_unchanged() -> None:
+def test_natural_stone_and_quartz_unchanged() -> None:
     result = resolve_material(
         MaterialCategory.GRANITE, "Example Granite", specified_material="Granite"
     )

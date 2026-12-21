@@ -10,7 +10,7 @@ This is the first product on a shared estimating engine. A general contractor es
 
 Built with **Python 3.12+ and FastAPI** (a Next.js app was considered and dropped). The app on `main` is what Vercel serves.
 
-Status (Nov 19, 2026): the pricing engine, tax treatment, deposit terms, Corian rule, quote PDF, tenant-scoped database, API keys, and quote save/approve/PDF routes are implemented and tested. The shop-facing pages are live at [https://stone-estimator.vercel.app](https://stone-estimator.vercel.app) (`/` and `/estimate`). The estimate form takes every dimension in inches, converts to square feet, and fills the installed price from the tenant price book. Supplier good/better/best totals appear only when that tenant's catalogs are available: from Postgres if they have been imported, otherwise from `STONE_ESTIMATOR_DATA_DIR`. Production Postgres is Neon, migrated to the latest revision with the first tenant's supplier catalogs imported (checked Dec 1, 2026); the private supplier YAML is not on Vercel. `POST /v1/estimate/check` prices without saving. Without an API key it is the public customer estimate: rate pricing and totals only, no internal cost build-up, rate limited per client address. Paste-intake (`parse_intake`) is still a stub.
+Status (Nov 19, 2026): the pricing engine, tax treatment, deposit terms, quote PDF, tenant-scoped database, API keys, and quote save/approve/PDF routes are implemented and tested. The shop-facing pages are live at [https://stone-estimator.vercel.app](https://stone-estimator.vercel.app) (`/` and `/estimate`). The estimate form takes every dimension in inches, converts to square feet, and fills the installed price from the tenant price book. Supplier good/better/best totals appear only when that tenant's catalogs are available: from Postgres if they have been imported, otherwise from `STONE_ESTIMATOR_DATA_DIR`. Production Postgres is Neon, migrated to the latest revision with the first tenant's supplier catalogs imported (checked Dec 1, 2026); the private supplier YAML is not on Vercel. `POST /v1/estimate/check` prices without saving. Without an API key it is the public customer estimate: rate pricing and totals only, no internal cost build-up, rate limited per client address. Paste-intake (`parse_intake`) is still a stub.
 
 Sales-tax treatment is in [docs/production-plan.md#sales-tax](docs/production-plan.md#sales-tax). Rates come from `data/tax/rates.yaml`.
 
@@ -130,7 +130,8 @@ curl -s localhost:8000/v1/estimate/check -H 'content-type: application/json' -d 
   "project_address": "1 Example St", "project_state": "OH", "material_category": "quartz",
   "material_name": "Example White", "thickness": "3cm", "sq_ft_override": 40,
   "rate_cents_per_sq_ft": 5500, "customer_type": "homeowner",
-  "customer_relationship": "repeat", "addons": {"kitchen_sink_cutout": 1}}'
+  "customer_relationship": "repeat", "quartz_disclosure_acknowledged": true,
+  "addons": {"kitchen_sink_cutout": 1}}'
 ```
 
 ## Test and lint

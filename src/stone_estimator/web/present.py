@@ -194,4 +194,5 @@ def present_check(response: CheckResponse) -> dict:
         "notes": notes,
         "blocks_approval": response.blocks_approval,
         "tax_note": tax_note,
+        "disclosure": response.disclosure,
     }

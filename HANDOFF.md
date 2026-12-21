@@ -21,7 +21,7 @@
 A standalone, multi-tenant SaaS that turns a stone countertop job into an approved, branded one-page quote PDF. This is the first product on a shared estimating engine. A general contractor product is planned as phase 2 after the stone launch (see the note at the top of this file).
 
 - **Materials at launch:** quartz, granite, quartzite, marble, and Chevron (`MaterialCategory.CHEVRON`; category semantics and price band are open, see section 5).
-- **Corian rule (core):** a Corian spec is quoted as a Carrara-look quartz equal by default. A per-job override (`QuoteRequest.material_override = True`) quotes the specified material as written. Implemented in `pipeline/materials.py`.
+- **Materials:** natural stone and quartz only. New estimates reject Corian and solid surface with a clear validation message. Historical stored quotes remain readable from their snapshots. Implemented in `pipeline/materials.py`.
 - **Flow:** intake -> pricing -> review -> render (branded PDF), with human approval before render.
 - **Next stone feature:** material sourcing. Import supplier price books into a private per-tenant catalog and produce three ballpark budget options (good / better / best) through the existing cost-plus mode. Preliminary estimates (default when there is no drawing or measured takeoff) lead with those options and accept a rough size. Final estimates use the measured takeoff and the price book; budget options are optional. Deposit and card-fee rules are the same in both stages. Stone-only. See WS7.
 - **Later, not now:** drawings and layout input; slab layout and yield; the general contractor product.
@@ -67,7 +67,7 @@ POST /v1/estimate/check -> price + review only (no save): line items, deposit sc
                            rate limited. A key for the same tenant adds cost-plus and the build-up]
 POST /v1/intake  ->  pipeline/intake.py   parse_intake()       -> draft QuoteRequest (user confirms)
 POST /v1/quotes  ->  X-API-Key; same body as /v1/estimate/check; prices and saves a draft
-                     pipeline/materials.py resolve_material()  -> Corian rule
+                     pipeline/materials.py resolve_material()  -> reject Corian / solid surface
                      pipeline/pricing.py   price_quote()       -> Quote (line items, tax, schedule)
                      pipeline/terms.py     select_terms(), payment_schedule()
                      pipeline/review.py    review_quote()      -> ReviewFlag list
@@ -153,7 +153,7 @@ Model use: only `parse_intake` may call an AI model, and only for free text. Scr
 ### 4.4 Materials
 
 - `MaterialCategory`: quartz, granite, quartzite, marble, chevron, other.
-- Corian rule: `resolve_material()` runs before pricing. Pricing uses the resolved category and name; the PDF shows the note "Offered as an equal to the specified Corian." when substituted.
+- Material rule: `resolve_material()` runs before pricing and rejects Corian and solid surface. Historical snapshots still load.
 - Sealing line only for natural stone (granite, quartzite, marble). Never for quartz. Chevron: no sealing until its category is defined (review flag `chevron_category_unknown`, severity `medium`).
 
 ### 4.5 Pricing (implemented in `pipeline/pricing.py`)
@@ -170,7 +170,7 @@ Model use: only `parse_intake` may call an AI model, and only for free text. Scr
 ### 4.6 Client-specific overrides (not core)
 
 - Free sink promotion (kitchen of at least 50 sq ft, 18-gauge sink only) is a client-specific override for the first tenant, not core. It is a `free_item` override in `data/tenants/t001/pricebook.yaml`, applied by the generic override step. Nothing sink-specific in core code.
-- Corian: a Corian spec is quoted as Carrara-look quartz by default. The Nov 12 Corian bid (via Hallmark) was a one-customer exception: use `material_override = True` on that job only.
+- Corian and solid surface are not estimated. New requests that name them are rejected.
 - Generic per-tenant promotions are a 2027 feature; for launch, the override step only needs `free_item` and `amount_off`.
 
 ## 5. Open items (do not invent values)
@@ -179,7 +179,7 @@ Model use: only `parse_intake` may call an AI model, and only for free text. Scr
 |---|---|
 | Pricing data | Imported Nov 17, 2026 into `data/tenants/t001/pricebook.yaml` from Stone Bot's price lists (`/workspace/urbanstone/pricing/final/Urban-Stone-Contractor-Price-List-2026.pdf`, `/workspace/urbanstone/pricing/urban-stone-contractor-price-list.pdf`, `/workspace/urbanstone/quotes/template/README.md`, `quote-log.md`). `confirmed_by_owner: false` until Edward confirms. |
 | Chevron | Category and price unknown. No price-book entry, so pricing a Chevron job raises `PricingConfigError`. |
-| Marble band | No band on the price list; marble prices but flags `price_band_missing`. |
+| Marble band | No marble-specific band on the price list. Estimates use the quartzite sell band on the same list so Marble prefills and prices without a missing-band warning. |
 | Large-job threshold (60/40) | First tenant: strictly over 70 sq ft (set Nov 19, 2026). Other tenants with both fields null still flag `large_job_cutoff_unset` when it could change the split. |
 | Card fee rate | Urban Stone: 300 bps (3%), set Nov 18, 2026. Max 3%, credit cards only. |
 | New vs repeat customer | Done. `QuoteRequest.customer_relationship` is `new` or `repeat`; `customer_type` is the contractor flag. Deposit logic uses both. |
@@ -211,7 +211,7 @@ Until WS4 lands, other workstreams build `TenantConfig` and `PriceBook` instance
 Already passing (prototype, Nov 17, 2026): `test_pricing.py`, `test_golden_quotes.py` (8 past quotes to the cent, 3 xfail with reasons), `test_tax.py`, `test_render.py`, `test_db.py` (tenant isolation, Alembic upgrade/downgrade), `test_api.py` (check endpoint), `test_brand_free_core.py`, plus:
 
 - `tests/test_terms.py`: 50/50 even split; odd-cent total (1001 -> 501 + 500); lump sum; 60/40 (1,000,000 -> 600,000 + 400,000; 12,345 -> 7,407 + 4,938; 1 -> 1 + 0); every template sums exactly to the total for a range of totals; negative total rejected; template percents must total 100; `select_terms` default and both thresholds (inclusive boundaries).
-- `tests/test_materials.py`: Corian spec -> Carrara-look quartz with a note; case-insensitive match; override keeps the specified material; non-Corian unchanged; `chevron` is a valid category.
+- `tests/test_materials.py`: Corian and solid surface are rejected; natural stone and quartz unchanged; `chevron` is a valid category.
 - `tests/test_health.py`, `tests/test_pipeline_contracts.py`.
 
 - `tests/test_supplier_sourcing.py` (WS7): parser on a synthetic fixture, tier assignment, staleness flag, merged catalogs that keep each supplier's price, three ballpark budget options through cost-plus, preliminary vs final stage. Does not change past-quote results.
@@ -231,7 +231,7 @@ Required before Dec 1 (each owning workstream):
 - [ ] `POST /v1/intake`, `POST /v1/quotes`, `POST /v1/quotes/{id}/approve`, `GET /v1/quotes/{id}/pdf` and `GET /health` work end to end against a running instance.
 - [ ] The first tenant's price book imported from the sources in section 5 and confirmed by Edward; at least 5 past quotes reproduced to the cent by the golden harness.
 - [ ] Deposit, card-fee and tax rules behave as in section 4, with all rates from config and none in code.
-- [ ] Corian default and override work; Chevron is accepted, and either priced from the price book or blocked with a clear error.
+- [ ] Corian and solid surface are rejected; Chevron is accepted, and either priced from the price book or blocked with a clear error.
 - [ ] Quotes can't be rendered without approval; every approval is logged.
 - [ ] Tenant isolation tested; API keys per tenant; no secrets in the repo.
 - [ ] Container image builds and runs; deployment target chosen by Edward; backups on for the database.

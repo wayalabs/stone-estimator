@@ -19,6 +19,16 @@ from pydantic import BaseModel, Field
 
 from stone_estimator.config import Settings, get_settings
 from stone_estimator.db.deps import TenantContext, optional_api_key, raise_if_database_unavailable
+from stone_estimator.pipeline.disclosure import (
+    QUARTZ_DISCLOSURE_NOTE,
+    QUARTZ_DISCLOSURE_REQUIRED,
+    is_quartz_category,
+    quartz_disclosure_missing,
+)
+from stone_estimator.pipeline.materials import (
+    UNSUPPORTED_MATERIAL_MESSAGE,
+    is_solid_surface_spec,
+)
 from stone_estimator.pipeline.models import (
     EstimateStage,
     LineItem,
@@ -117,6 +127,7 @@ class CheckResponse(BaseModel):
     internal_breakdown: list[LineItem] = Field(default_factory=list)
     warnings: list[ReviewFlag] = Field(default_factory=list)
     blocks_approval: bool = False
+    disclosure: str | None = None
 
 
 def _clean(value: str | None) -> str | None:
@@ -236,12 +247,24 @@ def _from_quote(
         internal_breakdown=quote.internal_breakdown,
         warnings=warnings,
         blocks_approval=blocks_approval(warnings),
+        disclosure=QUARTZ_DISCLOSURE_NOTE
+        if is_quartz_category(quote.request.material_category)
+        else None,
     )
 
 
 PUBLIC_COST_PLUS_DETAIL = (
     "cost-plus pricing and supplier cost inputs need an API key for this tenant"
 )
+
+
+def new_estimate_violation(request: QuoteRequest) -> str | None:
+    """Why a new estimate or quote must be rejected, or None."""
+    if is_solid_surface_spec(request.material_name, request.specified_material):
+        return UNSUPPORTED_MATERIAL_MESSAGE
+    if quartz_disclosure_missing(request):
+        return QUARTZ_DISCLOSURE_REQUIRED
+    return None
 
 
 def public_input_violation(request: QuoteRequest) -> str | None:
@@ -286,6 +309,9 @@ def check_estimate(
             raise HTTPException(status_code=403, detail=problem)
     elif request.tenant_id != ctx.tenant_id:
         raise HTTPException(status_code=403, detail="tenant_id does not match the API key")
+    blocked = new_estimate_violation(request)
+    if blocked is not None:
+        raise HTTPException(status_code=422, detail=blocked)
     result = run_estimate_check(request, settings, keyed=ctx is not None)
     if ctx is None:
         return JSONResponse(result.model_dump(mode="json", exclude={"internal_breakdown"}))
@@ -294,6 +320,9 @@ def check_estimate(
 
 def run_estimate_check(request: QuoteRequest, settings: Settings, *, keyed: bool) -> CheckResponse:
     """Price a request. The internal build-up is returned only when ``keyed``."""
+    blocked = new_estimate_violation(request)
+    if blocked is not None:
+        raise HTTPException(status_code=422, detail=blocked)
     response = _price_check(request, settings)
     if keyed or not response.internal_breakdown:
         return response

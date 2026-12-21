@@ -148,6 +148,7 @@ def test_signed_in_estimate_ignores_another_tenants_query_and_form(shop_books) -
             "material_category": "quartz",
             "thickness": "3cm",
             "installed_price": "70.00",
+            "quartz_disclosure_acknowledged": "true",
         },
         headers=ORIGIN,
     )
@@ -240,6 +241,7 @@ def test_example_tenant_is_rejected_in_production_loaders_and_api(
             "thickness": "3cm",
             "sq_ft_override": 40,
             "rate_cents_per_sq_ft": 5500,
+            "quartz_disclosure_acknowledged": True,
         },
     )
     assert blocked.status_code == 404

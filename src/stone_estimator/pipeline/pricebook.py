@@ -29,12 +29,34 @@ class Addon(BaseModel):
     unit: str = "each"
 
 
+def _band_complete(band: MaterialBand | None) -> bool:
+    return (
+        band is not None
+        and band.min_cents_per_sq_ft is not None
+        and band.max_cents_per_sq_ft is not None
+    )
+
+
 class PriceList(BaseModel):
     id: str
     effective_from: date
     effective_to: date | None = None
     materials: dict[MaterialCategory, MaterialBand] = Field(default_factory=dict)
     addons: dict[str, Addon] = Field(default_factory=dict)
+
+    def material_band(self, category: MaterialCategory) -> MaterialBand | None:
+        """Sell band for a material.
+
+        Marble is a listed estimator material. When its own band is empty, the
+        quartzite sell band on the same list is used so Marble can prefill and
+        price without a missing-band warning. No new prices are invented.
+        """
+        band = self.materials.get(category)
+        if category is MaterialCategory.MARBLE and not _band_complete(band):
+            fallback = self.materials.get(MaterialCategory.QUARTZITE)
+            if _band_complete(fallback):
+                return fallback
+        return band
 
 
 class CostPlusConfig(BaseModel):

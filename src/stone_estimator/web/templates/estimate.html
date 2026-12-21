@@ -86,7 +86,18 @@
           </select>
           <label for="material_name">Color or name <span class="optional">optional</span></label>
           <input id="material_name" name="material_name" autocomplete="off" value="{{ values.material_name }}" maxlength="200" placeholder="Carrara look">
-          <p class="hint">A Corian spec is quoted as Carrara-look quartz.</p>
+          <p class="hint">Natural stone and quartz only.</p>
+          <input type="hidden" name="quartz_disclosure_acknowledged" id="quartz_disclosure_acknowledged" value="{{ values.quartz_disclosure_acknowledged }}">
+          <div class="quartz-disclosure-fallback" id="quartz-disclosure-fallback">
+            <h2 id="quartz-disclosure-fallback-heading">Quartz disclosure</h2>
+            <p>Engineered quartz contains significantly higher crystalline silica than most natural stones.</p>
+            <p>Resin binders in engineered quartz can scorch, discolor, or react with high heat and harsh chemicals or solvents.</p>
+            <p>Natural stone such as granite, marble, soapstone, or quartzite is recommended. Those stones have lower silica levels, and they have no resin-based heat or chemical reactions.</p>
+            <label class="disclosure-check">
+              <input type="checkbox" name="quartz_disclosure_acknowledged" value="true" {% if values.quartz_disclosure_acknowledged %}checked{% endif %}>
+              I understand and acknowledge this Quartz disclosure
+            </label>
+          </div>
           <p class="hint" id="thickness-label">Thickness</p>
           <div class="segment" role="radiogroup" aria-labelledby="thickness-label">
             {% for value, label in [("2cm", "2 cm"), ("3cm", "3 cm")] %}
@@ -221,6 +232,12 @@
             {% endif %}
           </p>
           {% if result.tax_note %}<p>{{ result.tax_note }}</p>{% endif %}
+        {% if result.disclosure %}
+        <section class="disclosure-note" aria-labelledby="quartz-disclosure-note-heading">
+          <h3 id="quartz-disclosure-note-heading">Quartz Disclosure</h3>
+          <p>{{ result.disclosure }}</p>
+        </section>
+        {% endif %}
         </section>
         {% endif %}
 
@@ -334,6 +351,24 @@
       <p id="quote-status" role="status" aria-live="polite"></p>
       <p class="saved-link" id="saved-quote-link" hidden><a href="/quotes">View saved quotes</a></p>
     </section>
+    <dialog class="disclosure-modal" id="quartz-disclosure-modal" aria-labelledby="quartz-disclosure-title" aria-describedby="quartz-disclosure-copy">
+      <div class="disclosure-modal-card">
+        <h2 id="quartz-disclosure-title" tabindex="-1">Quartz disclosure</h2>
+        <div id="quartz-disclosure-copy">
+          <p><strong>High crystalline silica.</strong> Engineered quartz contains significantly higher crystalline silica levels than most natural stones.</p>
+          <p><strong>Heat and chemical reactions.</strong> Resin binders in engineered quartz can scorch, discolor, or react with high heat and harsh chemicals or solvents.</p>
+          <p><strong>Natural stone recommendation.</strong> Choose natural stone such as granite, marble, soapstone, or quartzite. Granite, marble, and soapstone have lower silica, and natural stone has no resin heat or chemical reactions.</p>
+        </div>
+        <div class="disclosure-modal-actions">
+          <button class="button button-primary" type="button" id="quartz-switch-natural">Switch to Natural Stone</button>
+          <label class="disclosure-check">
+            <input type="checkbox" id="quartz-disclosure-check">
+            I understand and acknowledge this Quartz disclosure
+          </label>
+          <button class="button" type="button" id="quartz-continue" disabled>Continue with Quartz</button>
+        </div>
+      </div>
+    </dialog>
     <script type="application/json" id="book-prices">{{ book_prices | tojson }}</script>
     {% if request_payload %}
     <script type="application/json" id="estimate-request">{{ request_payload | tojson }}</script>
