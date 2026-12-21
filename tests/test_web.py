@@ -91,30 +91,57 @@ def test_home_renders(client: TestClient) -> None:
     page = response.text
     assert "Quote faster. Win more jobs." in page
     assert "Countertop &amp; stone estimating built for shops." in page
+    assert "Price any kitchen in 60 seconds." in page
+    assert "Add countertops, islands, cutouts, and edges right from your phone." in page
+    assert "Good, Better, Best PDF quotes." in page
+    assert "Send clean, shop-branded estimates customers can approve on the spot." in page
+    assert "Private rates. Built-in safety." in page
+    assert "Your price book stays locked to your shop" in page
+    assert "natural stone focus and Quartz disclosure built in." in page
+    assert "$29/mo Shop Pro" in page
+    assert "$4.99 Single-Quote Pass" in page
+    assert "126″" in page
+    assert "42 sq ft" in page
+    assert page.count("data-deck-slide") == 4
+    assert page.count("data-deck-dot") == 4
+    assert "data-deck-track" in page
+    assert "data-deck-skip" in page
+    assert 'class="welcome"' in page
     assert "Inchquote" in page
     assert "<title>Inchquote</title>" in page
     assert 'href="/signup"' in page
-    assert 'action="/signup"' in page
+    assert ">Create account</a>" in page
+    assert 'class="button button-primary" href="/signup"' in page
     assert 'href="/login"' in page
-    assert 'href="/forgot-password"' in page
-    assert "Start free shop setup" in page
+    assert ">Log in</a>" in page
+    assert 'class="button welcome-login" href="/login"' in page
+    assert 'href="/privacy"' in page
     assert "Create account / Sign up" in page
-    assert "Sign in to your shop" in page
     assert 'alt="INCHQUOTE"' in page
     assert "inchquote-lockup-light.svg" in page
     assert "data-nav-toggle" in page
     assert 'aria-expanded="false"' in page
     assert 'href="/quotes"' not in page
-    assert "Create shop account" in page
-    assert "Pick your plan" in page
-    assert "Send your first quote" in page
-    assert "$29/mo" in page
-    assert "$4.99" in page
-    assert "Good/Better/Best" in page
+    assert "Start free shop setup" not in page
+    assert "Sign in to your shop" not in page
+    assert "Create shop account" not in page
+    assert "Pick your plan" not in page
+    assert "Send your first quote" not in page
     assert "PDF" in page
     assert "og-card.png" in page
     assert "apple-touch-icon.png" in page
-    assert "inchquote-lockup-dark.svg" in page
+    assert "onboard.js" in page
+    assert "<script>" not in page
+    assert "onclick=" not in page
+    assert "onload=" not in page
+    assert "javascript:" not in page
+    lowered = page.lower()
+    for external in ("fonts.googleapis", "cdn.jsdelivr", "unpkg.com", "cdnjs.cloudflare"):
+        assert external not in lowered
+    csp = response.headers["content-security-policy"]
+    script_src = csp.split("script-src", 1)[1].split(";", 1)[0]
+    assert "'self'" in script_src
+    assert "unsafe-inline" not in script_src
     assert "focused-shell" in page
     assert 'href="/estimate"' not in page
     assert "Book price" not in page
@@ -319,6 +346,7 @@ def test_static_assets_and_script_hide_costs(client: TestClient) -> None:
     assert root.joinpath("static/estimate.js").is_file()
     assert root.joinpath("static/quotes.js").is_file()
     assert root.joinpath("static/nav.js").is_file()
+    assert root.joinpath("static/onboard.js").is_file()
     assert root.joinpath("static/brand/png/og-card.png").is_file()
     assert root.joinpath("static/fonts/BarlowCondensed-ExtraBold.woff2").is_file()
 
@@ -330,6 +358,7 @@ def test_static_assets_and_script_hide_costs(client: TestClient) -> None:
     script = client.get("/static/estimate.js")
     quotes_script = client.get("/static/quotes.js")
     nav_script = client.get("/static/nav.js")
+    onboard_script = client.get("/static/onboard.js")
     assert css.status_code == 200
     assert "text/css" in css.headers["content-type"]
     assert tokens.status_code == 200
@@ -340,9 +369,20 @@ def test_static_assets_and_script_hide_costs(client: TestClient) -> None:
     assert "--iq-copper-deep: #A04E22" in tokens.text
     assert "Barlow Condensed" in css.text
     assert "tabular-nums" in css.text
+    assert "scroll-snap-type: x mandatory" in css.text
+    assert "prefers-reduced-motion" in css.text
     assert script.status_code == 200
     assert quotes_script.status_code == 200
     assert nav_script.status_code == 200
+    assert onboard_script.status_code == 200
+    assert "javascript" in onboard_script.headers["content-type"]
+    assert "ArrowRight" in onboard_script.text
+    assert "ArrowLeft" in onboard_script.text
+    assert "prefers-reduced-motion" in onboard_script.text
+    assert "scrollTo" in onboard_script.text
+    assert "onclick" not in onboard_script.text
+    assert "console.log" not in onboard_script.text
+    _assert_no_leaks(onboard_script.text)
     assert "aria-expanded" in nav_script.text
     assert "Escape" in nav_script.text
     text = script.text
