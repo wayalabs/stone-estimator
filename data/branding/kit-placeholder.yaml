@@ -1,17 +1,17 @@
-# Branding kit placeholder (product-level slot, not any tenant's brand).
-# The branding kit has NOT been located yet. Fill these slots when it is found.
-# Keep this kit fully separate from every tenant's own branding config.
-kit_status: not_located
+# Branding kit (product-level slot, not any tenant's brand).
+# Inchquote Trade-Direct kit, Concept A — IQ Badge. Keep this kit fully
+# separate from every tenant's own branding config.
+kit_status: located
 logo:
-  primary: null          # path to the main logo file (SVG/PNG)
-  icon: null             # square mark for small sizes
+  primary: svg/inchquote-lockup.svg      # main logo: mark + INCHQUOTE wordmark
+  icon: svg/inchquote-mark.svg           # square mark for small sizes
 colors:
-  primary: null          # hex, e.g. "#000000"
-  accent: null
-  neutral: null
+  primary: "#161616"                     # Work Black
+  accent: "#C2622D"                      # Copper
+  neutral: "#D9D6CF"                     # Concrete
 typography:
-  heading_font: null
-  body_font: null
+  heading_font: "Barlow Condensed"
+  body_font: "Inter"
 chevron_mark:
-  asset: null            # chevron mark file, if the kit has one
-  placement: null        # where it sits on a quote (e.g. header-left); TBD
+  asset: null                            # Concept A has no chevron
+  placement: null

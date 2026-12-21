@@ -1,4 +1,4 @@
-"""Stone Estimator: estimating and quoting for stone and countertop contractors."""
+"""Inchquote: estimating and quoting for stone and countertop contractors."""
 
 from importlib.metadata import PackageNotFoundError, version
 

@@ -43,8 +43,18 @@ where = ["src"]
 # Jinja templates and the CSS/JS they reference ship inside the installed
 # package so a Vercel function bundle can render and serve them.
 [tool.setuptools.package-data]
-stone_estimator = ["web/templates/*.html", "web/static/*"]
-"stone_estimator.web" = ["templates/*.html", "static/*"]
+stone_estimator = [
+    "web/templates/*.html",
+    "web/static/*",
+    "web/static/brand/**/*",
+    "web/static/fonts/*",
+]
+"stone_estimator.web" = [
+    "templates/*.html",
+    "static/*",
+    "static/brand/**/*",
+    "static/fonts/*",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

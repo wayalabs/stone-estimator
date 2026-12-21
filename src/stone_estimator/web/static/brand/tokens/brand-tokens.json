@@ -1,0 +1,106 @@
+{
+  "brand": "Inchquote",
+  "direction": "Trade-Direct",
+  "tagline": "Quote faster. Win more jobs.",
+  "color": {
+    "work-black": {
+      "value": "#161616",
+      "role": "Primary ink, dark surfaces, app header, badge"
+    },
+    "charcoal": {
+      "value": "#232320",
+      "role": "Secondary dark surface, cards on dark, hover on black"
+    },
+    "concrete": {
+      "value": "#D9D6CF",
+      "role": "Borders, dividers, muted fills"
+    },
+    "surface": {
+      "value": "#F5F4F0",
+      "role": "Light page background"
+    },
+    "white": {
+      "value": "#FFFFFF",
+      "role": "Cards, inputs, text on dark or copper"
+    },
+    "copper": {
+      "value": "#C2622D",
+      "role": "Primary accent, primary CTA, logo accent"
+    },
+    "copper-deep": {
+      "value": "#A04E22",
+      "role": "CTA hover/pressed (derived)"
+    },
+    "amber": {
+      "value": "#F2A900",
+      "role": "Secondary highlight, high-vis badges, use with work-black text"
+    },
+    "signal-green": {
+      "value": "#1F8A4C",
+      "role": "Won / approved states"
+    }
+  },
+  "contrast": {
+    "work-black-on-surface": 16.44,
+    "white-on-copper": 4.13,
+    "work-black-on-copper": 4.38,
+    "white-on-copper-deep": 5.82,
+    "work-black-on-amber": 9.01,
+    "white-on-signal-green": 4.38,
+    "copper-on-surface": 3.76,
+    "note": "White or black text on copper is just under WCAG AA 4.5:1 for small text. Use bold display text at 16px+ (large/bold threshold 3:1) on copper, or copper-deep #A04E22 behind small white text. Use black text on amber. Copper on the light surface is 3.76:1, so use it for large text, icons and shapes, not small body text."
+  },
+  "typography": {
+    "display": {
+      "family": "Barlow Condensed",
+      "fallback": [
+        "Archivo",
+        "Arial Narrow",
+        "Roboto Condensed",
+        "sans-serif"
+      ],
+      "weight": [
+        700,
+        800
+      ],
+      "case": "uppercase for wordmark, headlines and CTAs",
+      "tracking": "0.02em to 0.05em on uppercase"
+    },
+    "body": {
+      "family": "Inter",
+      "fallback": [
+        "system-ui",
+        "Segoe UI",
+        "Roboto",
+        "sans-serif"
+      ],
+      "weight": [
+        400,
+        500,
+        600
+      ]
+    },
+    "numeric": {
+      "feature": "font-variant-numeric: tabular-nums",
+      "usage": "prices, square footage, inch dimensions, quote numbers"
+    }
+  },
+  "logo": {
+    "recommended": "concept-a-iq-badge",
+    "marks": {
+      "a": "logos/concept-a-iq-badge.svg",
+      "a-small": "logos/concept-a-iq-badge-16.svg",
+      "b": "logos/concept-b-chevron-scale.svg",
+      "b-mono": "logos/concept-b-chevron-scale-mono.svg",
+      "c": "logos/concept-c-framing-square.svg",
+      "c-mono": "logos/concept-c-framing-square-mono.svg"
+    },
+    "lockups": {
+      "a": "logos/lockup-a.svg",
+      "b": "logos/lockup-b.svg",
+      "c": "logos/lockup-c.svg"
+    },
+    "coloring": "Marks use fill=currentColor for the main shape, so set CSS color to recolor for light or dark backgrounds. Copper accents are fixed at #C2622D; use the -mono files for one-color output.",
+    "wordmark": "INCHQUOTE, Barlow Condensed ExtraBold, uppercase, tracking 0.05em, converted to outlines"
+  }
+}

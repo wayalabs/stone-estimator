@@ -90,10 +90,14 @@ def test_home_renders(client: TestClient) -> None:
     assert "text/html" in response.headers["content-type"]
     page = response.text
     assert "Price a countertop job in minutes." in page
+    assert "Inchquote" in page
+    assert "<title>Inchquote</title>" in page
     assert 'href="/estimate"' in page
     assert 'href="/quotes"' in page
     assert "good, better, and best" in page
     assert "PDF" in page
+    assert "og-card.png" in page
+    assert "apple-touch-icon.png" in page
     assert "This screen does not" not in page
     assert "Nothing on this site is a shop logo" not in page
     assert "Example Countertops" not in page
@@ -257,12 +261,26 @@ def test_static_assets_and_script_hide_costs(client: TestClient) -> None:
     assert root.joinpath("static/app.css").is_file()
     assert root.joinpath("static/estimate.js").is_file()
     assert root.joinpath("static/quotes.js").is_file()
+    assert root.joinpath("static/brand/png/og-card.png").is_file()
+    assert root.joinpath("static/fonts/BarlowCondensed-ExtraBold.woff2").is_file()
 
     css = client.get("/static/app.css")
+    tokens = client.get("/static/brand/tokens/brand-tokens.css")
+    lockup = client.get("/static/brand/svg/inchquote-lockup-light.svg")
+    og_card = client.get("/static/brand/png/og-card.png")
+    font = client.get("/static/fonts/Inter-Regular.woff2")
     script = client.get("/static/estimate.js")
     quotes_script = client.get("/static/quotes.js")
     assert css.status_code == 200
     assert "text/css" in css.headers["content-type"]
+    assert tokens.status_code == 200
+    assert lockup.status_code == 200
+    assert og_card.status_code == 200
+    assert font.status_code == 200
+    assert "--iq-copper: #C2622D" in tokens.text
+    assert "--iq-copper-deep: #A04E22" in tokens.text
+    assert "Barlow Condensed" in css.text
+    assert "tabular-nums" in css.text
     assert script.status_code == 200
     assert quotes_script.status_code == 200
     text = script.text
