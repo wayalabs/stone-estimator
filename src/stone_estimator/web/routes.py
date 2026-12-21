@@ -5,11 +5,18 @@ from typing import Annotated
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from stone_estimator.api.estimate import run_estimate_check
+from stone_estimator.billing import (
+    BILLING_UNCONFIGURED,
+    load_entitlement,
+    process_stripe_event,
+    start_checkout,
+    start_portal,
+)
 from stone_estimator.config import Settings, get_settings
 from stone_estimator.csrf import enforce_same_origin, request_origin, safe_next_path
 from stone_estimator.db.deps import raise_if_database_unavailable
@@ -40,6 +47,14 @@ from stone_estimator.sessions import (
     read_request_session,
     session_secret,
     set_session_cookie,
+)
+from stone_estimator.signup import SignupError, signup_shop
+from stone_estimator.stripe_api import (
+    StripeNotConfigured,
+    StripeRequestError,
+    StripeSignatureError,
+    stripe_configured,
+    verify_webhook_signature,
 )
 from stone_estimator.users import authenticate_shop_user, load_active_user
 from stone_estimator.web.forms import (
@@ -87,9 +102,11 @@ def _page(
     body["on_home"] = path == "/"
     body["on_login"] = (
         path.startswith("/login")
+        or path.startswith("/signup")
         or path.startswith("/forgot-password")
         or path.startswith("/reset-password")
     )
+    body["on_billing"] = path.startswith("/billing")
     headers = dict(_HTML_HEADERS)
     if extra_headers:
         headers.update(extra_headers)
@@ -531,6 +548,14 @@ async def estimate(request: Request, settings: SettingsDep):
             else "That estimate could not be priced."
         )
         status_code = 403
+    if pricing and user is not None:
+        try:
+            entitlement = load_entitlement(user.tenant_id)
+        except Exception as exc:
+            raise_if_database_unavailable(exc)
+            raise
+        if not entitlement.can_generate:
+            return RedirectResponse("/billing?needed=1", status_code=303)
     if pricing and state.request is not None and not state.errors:
         try:
             enforce_public_rate_limit(request, settings)
@@ -569,6 +594,236 @@ async def estimate(request: Request, settings: SettingsDep):
         },
         status_code=status_code,
     )
+
+
+def _signup_page(
+    request: Request,
+    settings: Settings,
+    *,
+    error: str | None = None,
+    shop_name: str = "",
+    email: str = "",
+    status_code: int = 200,
+    extra_headers: dict[str, str] | None = None,
+):
+    return _page(
+        request,
+        "signup.html",
+        {
+            "app_name": settings.app_name,
+            "error": error,
+            "shop_name": shop_name,
+            "email": email,
+            "shop_user": None,
+        },
+        status_code=status_code,
+        extra_headers=extra_headers,
+    )
+
+
+@router.get("/signup")
+def signup_page(request: Request, settings: SettingsDep):
+    user = current_shop_user(request, settings)
+    if user is not None:
+        return RedirectResponse("/estimate", status_code=303)
+    return _signup_page(request, settings)
+
+
+@router.post("/signup")
+async def signup_submit(request: Request, settings: SettingsDep):
+    form = await request.form()
+    shop_name = str(form.get("shop_name") or "")[:200]
+    email = str(form.get("email") or "")[:320]
+    password = str(form.get("password") or "")[:200]
+    confirmation = str(form.get("password_confirm") or "")[:200]
+    try:
+        enforce_same_origin(request)
+        enforce_login_rate_limit(request, settings)
+        session_secret(settings)
+    except HTTPException as exc:
+        return _signup_page(
+            request,
+            settings,
+            error=exc.detail if isinstance(exc.detail, str) else "Signup failed.",
+            shop_name=shop_name,
+            email=email,
+            status_code=exc.status_code,
+            extra_headers=dict(exc.headers) if exc.headers else None,
+        )
+    except SessionSecretError:
+        return _signup_page(
+            request,
+            settings,
+            error="Sign-in is not configured.",
+            shop_name=shop_name,
+            email=email,
+            status_code=503,
+        )
+    try:
+        created = signup_shop(shop_name, email, password, confirmation, settings=settings)
+    except (SignupError, ValueError) as exc:
+        return _signup_page(
+            request,
+            settings,
+            error=str(exc),
+            shop_name=shop_name,
+            email=email,
+            status_code=422,
+        )
+    except Exception as exc:
+        raise_if_database_unavailable(exc)
+        raise
+    token = issue_session_token(created["id"], created["tenant_id"], settings=settings)
+    try:
+        entitlement = load_entitlement(created["tenant_id"])
+        target = "/estimate" if entitlement.can_generate else "/billing"
+    except Exception:
+        target = "/billing"
+    response = RedirectResponse(target, status_code=303)
+    set_session_cookie(response, request, token, settings=settings)
+    return response
+
+
+def _plan_label(plan_status: str | None) -> str:
+    labels = {
+        None: "Existing shop",
+        "free": "Free",
+        "pro": "Shop Pro",
+        "grandfathered": "Shop Pro",
+        "past_due": "Past due",
+        "canceled": "Canceled",
+    }
+    return labels.get(plan_status, "Free")
+
+
+def _billing_page(
+    request: Request,
+    settings: Settings,
+    user,
+    *,
+    error: str | None = None,
+    notice: str | None = None,
+    status_code: int = 200,
+):
+    entitlement = load_entitlement(user.tenant_id)
+    needed = request.query_params.get("needed") == "1" or not entitlement.can_generate
+    checkout = request.query_params.get("checkout")
+    if notice is None and checkout == "success":
+        notice = "Payment received. Access updates as soon as Stripe confirms it."
+    if notice is None and checkout == "cancel":
+        notice = "Checkout was canceled. You can choose a plan whenever you are ready."
+    return _page(
+        request,
+        "billing.html",
+        {
+            "app_name": settings.app_name,
+            "shop_user": user,
+            "error": error,
+            "notice": notice,
+            "needed": needed and not entitlement.can_generate,
+            "billing_configured": stripe_configured(settings),
+            "plan_label": _plan_label(entitlement.plan_status),
+            "quote_credits": entitlement.quote_credits,
+            "stripe_customer_id": entitlement.stripe_customer_id,
+        },
+        status_code=status_code,
+    )
+
+
+@router.get("/billing")
+def billing_page(request: Request, settings: SettingsDep):
+    user = current_shop_user(request, settings)
+    if user is None:
+        return _login_redirect("/billing")
+    try:
+        return _billing_page(request, settings, user)
+    except Exception as exc:
+        raise_if_database_unavailable(exc)
+        raise
+
+
+@router.post("/billing/checkout")
+async def billing_checkout(request: Request, settings: SettingsDep):
+    user = current_shop_user(request, settings)
+    if user is None:
+        return _login_redirect("/billing")
+    form = await request.form()
+    offer = str(form.get("offer") or "").strip()
+    try:
+        enforce_same_origin(request)
+        base_url = reset_link_base(settings, request_origin(request))
+        url = start_checkout(
+            settings=settings,
+            tenant_id=user.tenant_id,
+            email=user.email,
+            offer=offer,
+            base_url=base_url,
+        )
+    except HTTPException as exc:
+        return _billing_page(
+            request,
+            settings,
+            user,
+            error=exc.detail if isinstance(exc.detail, str) else "Checkout could not start.",
+            status_code=exc.status_code,
+        )
+    except StripeNotConfigured:
+        return _billing_page(request, settings, user, error=BILLING_UNCONFIGURED, status_code=503)
+    except (StripeRequestError, ValueError) as exc:
+        return _billing_page(request, settings, user, error=str(exc), status_code=400)
+    except Exception as exc:
+        raise_if_database_unavailable(exc)
+        raise
+    return RedirectResponse(url, status_code=303)
+
+
+@router.post("/billing/portal")
+def billing_portal(request: Request, settings: SettingsDep):
+    user = current_shop_user(request, settings)
+    if user is None:
+        return _login_redirect("/billing")
+    try:
+        enforce_same_origin(request)
+        base_url = reset_link_base(settings, request_origin(request))
+        url = start_portal(settings=settings, tenant_id=user.tenant_id, base_url=base_url)
+    except HTTPException as exc:
+        return _billing_page(
+            request,
+            settings,
+            user,
+            error=exc.detail
+            if isinstance(exc.detail, str)
+            else "The billing portal could not start.",
+            status_code=exc.status_code,
+        )
+    except StripeNotConfigured:
+        return _billing_page(request, settings, user, error=BILLING_UNCONFIGURED, status_code=503)
+    except (StripeRequestError, ValueError) as exc:
+        return _billing_page(request, settings, user, error=str(exc), status_code=400)
+    except Exception as exc:
+        raise_if_database_unavailable(exc)
+        raise
+    return RedirectResponse(url, status_code=303)
+
+
+@router.post("/webhooks/stripe")
+async def stripe_webhook(request: Request, settings: SettingsDep):
+    payload = await request.body()
+    try:
+        event = verify_webhook_signature(
+            payload,
+            request.headers.get("stripe-signature"),
+            settings.stripe_webhook_secret,
+        )
+        process_stripe_event(event)
+    except StripeSignatureError:
+        return JSONResponse({"detail": "invalid signature"}, status_code=400)
+    except ValueError:
+        return JSONResponse({"detail": "invalid payload"}, status_code=400)
+    except Exception as exc:
+        raise_if_database_unavailable(exc)
+        raise
+    return JSONResponse({"received": True})
 
 
 def mount_web(app: FastAPI) -> None:

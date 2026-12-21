@@ -97,6 +97,10 @@ def test_rls_migration_names_every_tenant_table() -> None:
     assert "FORCE ROW LEVEL SECURITY" in later_reset
     assert "app.tenant_id" in later_reset
     assert "app.reset_token_hash" in later_reset
+    later_billing = next(text for name, text in by_name.items() if "tenant_billing" in name)
+    assert "FORCE ROW LEVEL SECURITY" in later_billing
+    assert "app.tenant_id" in later_billing
+    assert "app.stripe_customer_id" in later_billing
     assert set(tenant_scoped_table_names()) == {
         "api_keys",
         "customers",
@@ -104,6 +108,7 @@ def test_rls_migration_names_every_tenant_table() -> None:
         "quotes",
         "shop_users",
         "supplier_catalogs",
+        "tenant_billing",
         "tenant_brand_files",
         "tenant_pricebooks",
     }

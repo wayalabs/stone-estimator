@@ -25,6 +25,7 @@
         <a class="nav-link{% if on_estimate %} is-current{% endif %}" href="/estimate"{% if on_estimate %} aria-current="page"{% endif %}>Estimate</a>
         <a class="nav-link{% if on_quotes %} is-current{% endif %}" href="/quotes"{% if on_quotes %} aria-current="page"{% endif %}>Quotes</a>
         {% if shop_user %}
+        <a class="nav-link{% if on_billing %} is-current{% endif %}" href="/billing"{% if on_billing %} aria-current="page"{% endif %}>Billing</a>
         <form class="nav-signout" method="post" action="/logout">
           <button class="nav-link nav-button" type="submit">Sign out</button>
         </form>

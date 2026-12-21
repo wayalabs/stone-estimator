@@ -21,8 +21,12 @@ from stone_estimator.sql_ident import require_ident
 TENANT_SETTING = "app.tenant_id"
 LOGIN_EMAIL_SETTING = "app.login_email"
 RESET_TOKEN_SETTING = "app.reset_token_hash"
+STRIPE_CUSTOMER_SETTING = "app.stripe_customer_id"
+STRIPE_SUBSCRIPTION_SETTING = "app.stripe_subscription_id"
+STRIPE_WEBHOOK_SETTING = "app.stripe_webhook_event"
 _TENANT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 _TOKEN_HASH = re.compile(r"^[0-9a-f]{64}$")
+_STRIPE_ID = re.compile(r"^[A-Za-z0-9_]{1,255}$")
 
 _engine: Engine | None = None
 _factory: sessionmaker[Session] | None = None
@@ -86,6 +90,36 @@ def bind_login_email(session: Session, email: str) -> None:
             _apply_login_email(connection, cleaned)
 
 
+def bind_stripe_customer_id(session: Session, customer_id: str) -> None:
+    """Allow a billing lookup by Stripe customer id before the tenant is known."""
+    cleaned = _require_stripe_id(customer_id, "customer")
+    session.info["stripe_customer_id"] = cleaned
+    if session.in_transaction():
+        connection = session.connection()
+        if connection.dialect.name == "postgresql":
+            _apply_setting(connection, STRIPE_CUSTOMER_SETTING, cleaned)
+
+
+def bind_stripe_subscription_id(session: Session, subscription_id: str) -> None:
+    """Allow a billing lookup by Stripe subscription id before the tenant is known."""
+    cleaned = _require_stripe_id(subscription_id, "subscription")
+    session.info["stripe_subscription_id"] = cleaned
+    if session.in_transaction():
+        connection = session.connection()
+        if connection.dialect.name == "postgresql":
+            _apply_setting(connection, STRIPE_SUBSCRIPTION_SETTING, cleaned)
+
+
+def bind_stripe_webhook_event(session: Session, event_id: str) -> None:
+    """Mark a verified Stripe webhook so the idempotency table can be written."""
+    cleaned = _require_stripe_id(event_id, "event")
+    session.info["stripe_webhook_event"] = cleaned
+    if session.in_transaction():
+        connection = session.connection()
+        if connection.dialect.name == "postgresql":
+            _apply_setting(connection, STRIPE_WEBHOOK_SETTING, cleaned)
+
+
 def bind_reset_token_hash(session: Session, token_hash: str) -> None:
     """Allow a reset-token lookup by hash before the tenant is known.
 
@@ -124,6 +158,31 @@ def open_login_session(factory: sessionmaker[Session], email: str) -> Iterator[S
     session = factory()
     try:
         bind_login_email(session, email)
+        yield session
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+
+@contextmanager
+def open_webhook_session(
+    factory: sessionmaker[Session],
+    event_id: str,
+    *,
+    customer_id: str | None = None,
+    subscription_id: str | None = None,
+) -> Iterator[Session]:
+    """Open a session that can record a Stripe event and look up billing by Stripe id."""
+    session = factory()
+    try:
+        bind_stripe_webhook_event(session, event_id)
+        if customer_id:
+            bind_stripe_customer_id(session, customer_id)
+        if subscription_id:
+            bind_stripe_subscription_id(session, subscription_id)
         yield session
         session.commit()
     except Exception:
@@ -193,10 +252,21 @@ def _apply_login_email(connection: Connection, email: str) -> None:
 
 
 def _apply_reset_token_hash(connection: Connection, token_hash: str) -> None:
+    _apply_setting(connection, RESET_TOKEN_SETTING, token_hash)
+
+
+def _apply_setting(connection: Connection, setting: str, value: str) -> None:
     connection.execute(
-        text("SELECT set_config(CAST(:setting AS text), CAST(:token_hash AS text), true)"),
-        {"setting": RESET_TOKEN_SETTING, "token_hash": token_hash},
+        text("SELECT set_config(CAST(:setting AS text), CAST(:value AS text), true)"),
+        {"setting": setting, "value": value},
     ).scalar()
+
+
+def _require_stripe_id(raw: str, kind: str) -> str:
+    cleaned = raw.strip()
+    if _STRIPE_ID.fullmatch(cleaned) is None:
+        raise ValueError(f"stripe {kind} id is invalid")
+    return cleaned
 
 
 def _on_transaction_begin(
@@ -207,20 +277,35 @@ def _on_transaction_begin(
     tenant_id = session.info.get("tenant_id")
     login_email = session.info.get("login_email")
     reset_token_hash = session.info.get("reset_token_hash")
+    stripe_customer_id = session.info.get("stripe_customer_id")
+    stripe_subscription_id = session.info.get("stripe_subscription_id")
+    stripe_webhook_event = session.info.get("stripe_webhook_event")
     if tenant_id:
         _apply_tenant_setting(connection, str(tenant_id))
-        if login_email:
-            _apply_login_email(connection, str(login_email))
-        if reset_token_hash:
-            _apply_reset_token_hash(connection, str(reset_token_hash))
+        _apply_optional_lookups(
+            connection,
+            login_email=login_email,
+            reset_token_hash=reset_token_hash,
+            stripe_customer_id=stripe_customer_id,
+            stripe_subscription_id=stripe_subscription_id,
+            stripe_webhook_event=stripe_webhook_event,
+        )
         return
-    if login_email:
-        _apply_login_email(connection, str(login_email))
-        if reset_token_hash:
-            _apply_reset_token_hash(connection, str(reset_token_hash))
-        return
-    if reset_token_hash:
-        _apply_reset_token_hash(connection, str(reset_token_hash))
+    if (
+        login_email
+        or reset_token_hash
+        or stripe_customer_id
+        or stripe_subscription_id
+        or stripe_webhook_event
+    ):
+        _apply_optional_lookups(
+            connection,
+            login_email=login_email,
+            reset_token_hash=reset_token_hash,
+            stripe_customer_id=stripe_customer_id,
+            stripe_subscription_id=stripe_subscription_id,
+            stripe_webhook_event=stripe_webhook_event,
+        )
         return
     if transaction.nested:
         return
@@ -228,6 +313,27 @@ def _on_transaction_begin(
         "Postgres session is not tenant-bound. "
         "Call bind_tenant() or open it with get_db() / open_tenant_session()."
     )
+
+
+def _apply_optional_lookups(
+    connection: Connection,
+    *,
+    login_email: object,
+    reset_token_hash: object,
+    stripe_customer_id: object,
+    stripe_subscription_id: object,
+    stripe_webhook_event: object,
+) -> None:
+    if login_email:
+        _apply_login_email(connection, str(login_email))
+    if reset_token_hash:
+        _apply_reset_token_hash(connection, str(reset_token_hash))
+    if stripe_customer_id:
+        _apply_setting(connection, STRIPE_CUSTOMER_SETTING, str(stripe_customer_id))
+    if stripe_subscription_id:
+        _apply_setting(connection, STRIPE_SUBSCRIPTION_SETTING, str(stripe_subscription_id))
+    if stripe_webhook_event:
+        _apply_setting(connection, STRIPE_WEBHOOK_SETTING, str(stripe_webhook_event))
 
 
 def _register_tenant_listener() -> None:

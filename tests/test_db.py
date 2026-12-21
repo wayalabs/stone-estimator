@@ -117,7 +117,7 @@ def test_snapshot_is_frozen_quote(session, example_book, tax_table) -> None:
 
 def test_every_tenant_table_has_tenant_id() -> None:
     for table in Base.metadata.sorted_tables:
-        if table.name != "tenants":
+        if table.name not in {"tenants", "stripe_webhook_events"}:
             assert "tenant_id" in table.c, table.name
     assert CustomerRow.__table__.c.tenant_id.nullable is False
 
@@ -138,6 +138,8 @@ def test_alembic_upgrade_matches_models(tmp_path: Path) -> None:
         "supplier_catalogs",
         "shop_users",
         "password_reset_tokens",
+        "tenant_billing",
+        "stripe_webhook_events",
     } <= tables
     user_cols = {col["name"] for col in inspect(upgraded).get_columns("shop_users")}
     assert {"tenant_id", "email", "password_hash", "is_active", "created_at"} <= user_cols
@@ -154,6 +156,17 @@ def test_alembic_upgrade_matches_models(tmp_path: Path) -> None:
     assert {"price_list_id", "approved_at", "approved_by_key_id"} <= quote_cols
     key_cols = {col["name"] for col in inspect(upgraded).get_columns("api_keys")}
     assert {"tenant_id", "key_hash", "key_prefix", "revoked_at"} <= key_cols
+    billing_cols = {col["name"] for col in inspect(upgraded).get_columns("tenant_billing")}
+    assert {
+        "tenant_id",
+        "plan_status",
+        "quote_credits",
+        "stripe_customer_id",
+        "stripe_subscription_id",
+        "current_period_end",
+        "created_at",
+        "updated_at",
+    } <= billing_cols
     command.downgrade(cfg, "9f2c6b1e4a70")
     midway = set(inspect(make_engine(url)).get_table_names())
     assert "api_keys" not in midway

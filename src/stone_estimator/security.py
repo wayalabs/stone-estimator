@@ -32,7 +32,15 @@ CONTENT_SECURITY_POLICY = (
 PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=()"
 HSTS_VALUE = "max-age=31536000; includeSubDomains"
 
-_SENSITIVE_PREFIXES = ("/login", "/quotes", "/v1/quotes", "/forgot-password", "/reset-password")
+_SENSITIVE_PREFIXES = (
+    "/login",
+    "/signup",
+    "/billing",
+    "/quotes",
+    "/v1/quotes",
+    "/forgot-password",
+    "/reset-password",
+)
 _RESET_PREFIXES = ("/forgot-password", "/reset-password")
 
 

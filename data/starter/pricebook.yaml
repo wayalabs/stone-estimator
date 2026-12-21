@@ -1,0 +1,33 @@
+# Starter sell bands for a new shop. Natural stone and quartz only.
+# Money is integer cents. No private cost settings live in this file.
+tenant_id: starter
+currency: USD
+default_state: OH
+confirmed_by_owner: false
+price_lists:
+  - id: "starter-1"
+    effective_from: 2026-01-01
+    materials:
+      granite:   {thickness: 3cm, min_cents_per_sq_ft: 5200, max_cents_per_sq_ft: 6200}
+      quartz:    {thickness: 3cm, min_cents_per_sq_ft: 6000, max_cents_per_sq_ft: 7800}
+      quartzite: {thickness: 3cm, min_cents_per_sq_ft: 7200, max_cents_per_sq_ft: 16000}
+      marble:    {thickness: 3cm, min_cents_per_sq_ft: null, max_cents_per_sq_ft: null}
+    addons:
+      kitchen_sink_cutout:   {description: "Kitchen sink cutout", unit_price_cents: 20000}
+      vanity_sink_cutout:    {description: "Vanity sink cutout", unit_price_cents: 10000}
+      vanity_bowl_ceramic:   {description: "Vanity sink, white ceramic undermount bowl", unit_price_cents: 5000}
+      cooktop_cutout_onsite: {description: "Cooktop cutout, on site", unit_price_cents: 25000}
+      outlet_cutout:         {description: "Outlet cutout on full-height backsplash", unit_price_cents: 7500}
+      faucet_hole:           {description: "Faucet hole", unit_price_cents: 0}
+      onsite_sink_cutout_existing_top: {description: "On-site sink cut-out in an existing top", unit_price_cents: 25000}
+      counterbalance:        {description: "Counterbalance support", unit_price_cents: 10000}
+      sink_18ga_stainless:   {description: "18-gauge stainless kitchen sink", unit_price_cents: 12000}
+      sink_16ga_upgrade:     {description: "16-gauge stainless kitchen sink upgrade", unit_price_cents: 29000}
+terms:
+  small_job_max_sq_ft: 10
+  large_job_min_sq_ft: 70
+  large_job_min_cents: null
+payment:
+  card_fee_bps: 300
+  cash_discount: false
+overrides: []

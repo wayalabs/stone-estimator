@@ -166,6 +166,27 @@ a { color: var(--green); }
 
 .login-page { padding: 18px 0 36px; max-width: 32rem; }
 
+.billing-page { padding: 18px 0 36px; max-width: 40rem; }
+
+.billing-offers {
+  display: grid;
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.billing-offer {
+  background: var(--paper);
+  border-radius: 22px;
+  padding: 16px;
+  box-shadow: var(--shadow);
+}
+
+.billing-offer h2 { margin-top: 0; }
+
+.billing-portal { margin-top: 16px; }
+
+.billing-offer .button { width: 100%; }
+
 .login-form {
   background: var(--paper);
   border-radius: 22px;
@@ -752,6 +773,7 @@ h2:focus:not(:focus-visible) {
   }
   .hero-actions .button { width: 100%; }
   .button { white-space: normal; }
+  .billing-offers { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (min-width: 700px) {
@@ -763,6 +785,7 @@ h2:focus:not(:focus-visible) {
   .hero-actions .button-primary { min-width: 220px; }
   .action-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .site-nav { gap: 16px; }
+  .billing-offers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wizard-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .quote-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

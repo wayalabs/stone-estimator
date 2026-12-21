@@ -1,6 +1,6 @@
 """Shop user accounts and the operator CLI.
 
-Accounts are created by the operator. There is no public signup route.
+Accounts can be created by the operator CLI or by self-serve signup at /signup.
 
     python -m stone_estimator.users create --tenant <id> --email <email>
     python -m stone_estimator.users list --tenant <id>

@@ -29,6 +29,7 @@ LAYOUT_PATHS = (
     "/",
     "/estimate",
     "/login",
+    "/signup",
     "/forgot-password",
     "/reset-password",
     "/quotes",

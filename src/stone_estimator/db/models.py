@@ -215,6 +215,42 @@ class PasswordResetTokenRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+class TenantBillingRow(Base):
+    """One billing row per tenant. Stripe ids are stored, never API secrets."""
+
+    __tablename__ = "tenant_billing"
+    __table_args__ = (
+        CheckConstraint(
+            "plan_status IN ('free', 'pro', 'grandfathered', 'past_due', 'canceled')",
+            name="ck_tenant_billing_plan_status",
+        ),
+        CheckConstraint("quote_credits >= 0", name="ck_tenant_billing_quote_credits"),
+        Index("ix_tenant_billing_stripe_customer_id", "stripe_customer_id"),
+        Index("ix_tenant_billing_stripe_subscription_id", "stripe_subscription_id"),
+    )
+
+    tenant_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    plan_status: Mapped[str] = mapped_column(String(20), default="free")
+    quote_credits: Mapped[int] = mapped_column(Integer, default=0)
+    stripe_customer_id: Mapped[str | None] = mapped_column(String(255))
+    stripe_subscription_id: Mapped[str | None] = mapped_column(String(255))
+    current_period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class StripeWebhookEventRow(Base):
+    """A processed Stripe event id. Duplicate deliveries must not apply twice."""
+
+    __tablename__ = "stripe_webhook_events"
+
+    event_id: Mapped[str] = mapped_column(String(255), primary_key=True)
+    event_type: Mapped[str] = mapped_column(String(120))
+    processed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 class ApiKeyRow(Base):
     """A tenant API key. Only the sha256 of the full key is stored.
 

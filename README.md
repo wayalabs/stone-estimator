@@ -46,7 +46,9 @@ Then open http://127.0.0.1:8000/ for the shop pages, or http://127.0.0.1:8000/do
 |---|---|
 | `GET /` | Product home. No shop name or logo. |
 | `GET` and `POST /estimate` | Stepped inch intake. Loads the price book's sell rate and add-on prices. Prices the job on submit. |
-| `GET /login` | Shop sign-in. Accounts are created with the operator CLI, not a public signup form. |
+| `GET /login` | Shop sign-in. |
+| `GET` and `POST /signup` | Self-serve shop signup. Creates a tenant, starter price book, and login. |
+| `GET /billing` | Shop Pro ($29/month) and Single-Quote Pass ($4.99). Checkout and the customer portal post from this page. |
 | `GET` and `POST /forgot-password` | Request a password-reset email. The response does not say whether the account exists. |
 | `GET` and `POST /reset-password` | Choose a new password from a one-time emailed link. |
 | `GET /quotes` | Saved quotes for the signed-in shop. View, finalize, or download a PDF. |
@@ -111,7 +113,9 @@ python -m stone_estimator.users list --tenant example
 python -m stone_estimator.users disable --tenant example --email owner@example.com
 ```
 
-`create` prompts for the password unless `--password` is set. There is no public signup page. Set `STONE_ESTIMATOR_SESSION_SECRET` in production and on Vercel, then run `alembic upgrade head` so the `shop_users` and `password_reset_tokens` tables exist. Password reset also needs `STONE_ESTIMATOR_RESEND_API_KEY` and `STONE_ESTIMATOR_EMAIL_FROM`. Set `STONE_ESTIMATOR_PUBLIC_BASE_URL` to the public origin used in reset links.
+`create` prompts for the password unless `--password` is set. Shops can also create an account at `/signup`. Set `STONE_ESTIMATOR_SESSION_SECRET` in production and on Vercel, then run `alembic upgrade head` so the `shop_users`, `password_reset_tokens`, `tenant_billing`, and `stripe_webhook_events` tables exist. The billing revision is `d8f2a6c91e40`. Password reset also needs `STONE_ESTIMATOR_RESEND_API_KEY` and `STONE_ESTIMATOR_EMAIL_FROM`. Set `STONE_ESTIMATOR_PUBLIC_BASE_URL` to the public origin used in reset links and Stripe return URLs.
+
+Stripe billing reads only environment variables: `STONE_ESTIMATOR_STRIPE_SECRET_KEY`, `STONE_ESTIMATOR_STRIPE_WEBHOOK_SECRET`, `STONE_ESTIMATOR_STRIPE_PRO_PRICE_ID`, and `STONE_ESTIMATOR_STRIPE_PASS_PRICE_ID`. Empty values leave local development and tests working and show “Billing not configured yet” on `/billing`. Point the Stripe webhook at `POST /webhooks/stripe`. Existing tenant `t001` is stored as `grandfathered` so current shop accounts stay unlocked.
 
 ```bash
 python -m stone_estimator.keys create --tenant example --name "estimator laptop"
@@ -189,4 +193,8 @@ Settings are read from environment variables prefixed with `STONE_ESTIMATOR_` (o
 | `STONE_ESTIMATOR_LOGIN_RATE_LIMIT` | `10` | Shop sign-in attempts per client address per minute, per server process. `0` turns the limit off |
 | `STONE_ESTIMATOR_RESEND_API_KEY` | empty | Resend API key for password-reset mail. Required in production. Do not commit a value |
 | `STONE_ESTIMATOR_EMAIL_FROM` | empty | From address for password-reset mail, for example `Stone Estimator <no-reply@wayalabs.com>` |
-| `STONE_ESTIMATOR_PUBLIC_BASE_URL` | empty | Public origin used in reset links. Empty falls back to the validated request origin |
+| `STONE_ESTIMATOR_PUBLIC_BASE_URL` | empty | Public origin used in reset links and Stripe return URLs. Empty falls back to the validated request origin |
+| `STONE_ESTIMATOR_STRIPE_SECRET_KEY` | empty | Stripe secret key. Do not commit a value |
+| `STONE_ESTIMATOR_STRIPE_WEBHOOK_SECRET` | empty | Stripe webhook signing secret. Do not commit a value |
+| `STONE_ESTIMATOR_STRIPE_PRO_PRICE_ID` | empty | Stripe Price id for Shop Pro at $29/month |
+| `STONE_ESTIMATOR_STRIPE_PASS_PRICE_ID` | empty | Stripe Price id for the $4.99 Single-Quote Pass |

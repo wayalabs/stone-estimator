@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Create a shop · {{ app_name }}{% endblock %}
+{% block content %}
+  <div class="wrap login-page">
+    <p class="eyebrow">Shop</p>
+    <h1>Create a shop account</h1>
+    <p class="lede">Start with your shop name and a work email. After signup you can choose Shop Pro or a Single-Quote Pass.</p>
+    {% if error %}
+    <div class="errors" role="alert" tabindex="-1">
+      <h2>Could not create the shop</h2>
+      <p>{{ error }}</p>
+    </div>
+    {% endif %}
+    <form class="login-form" method="post" action="/signup">
+      <label for="shop_name">Shop Name</label>
+      <input id="shop_name" name="shop_name" type="text" autocomplete="organization" value="{{ shop_name }}" required maxlength="200">
+      <label for="email">Work Email</label>
+      <input id="email" name="email" type="email" autocomplete="username" value="{{ email }}" required maxlength="320">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200">
+      <p class="fine">Use at least 10 characters.</p>
+      <label for="password_confirm">Confirm password</label>
+      <input id="password_confirm" name="password_confirm" type="password" autocomplete="new-password" required minlength="10" maxlength="200">
+      <p class="fine"><a href="/login">Already have a shop account? Sign in</a></p>
+      <div class="action-row">
+        <button class="button button-primary" type="submit">Create shop</button>
+      </div>
+    </form>
+  </div>
+{% endblock %}
