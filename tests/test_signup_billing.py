@@ -100,12 +100,29 @@ def test_login_links_to_signup(shop) -> None:
     page = shop.get("/login")
     assert page.status_code == 200
     assert 'href="/signup"' in page.text
-    assert "Need a shop account? Start here" in page.text
+    assert "Create account / Sign up" in page.text
+    assert "Forgot password?" in page.text
+    assert "focused-shell" in page.text
+    assert "inchquote-lockup-dark.svg" in page.text
     form = shop.get("/signup")
     assert form.status_code == 200
     assert "Shop Name" in form.text
     assert "Work Email" in form.text
     assert "Confirm password" in form.text
+    assert "Account" in form.text
+    assert "Plan" in form.text
+    assert "Quote" in form.text
+    assert "focused-shell" in form.text
+    prefilled = shop.get(
+        "/signup",
+        params={"shop_name": "North Ridge Stone", "email": "owner@newshop.example"},
+    )
+    assert prefilled.status_code == 200
+    assert 'value="North Ridge Stone"' in prefilled.text
+    assert 'value="owner@newshop.example"' in prefilled.text
+    login_next = shop.get("/login", params={"next": "/quotes"})
+    assert login_next.status_code == 200
+    assert 'name="next" value="/quotes"' in login_next.text
 
 
 def test_signup_creates_shop_and_redirects_to_billing(shop) -> None:
@@ -119,6 +136,11 @@ def test_signup_creates_shop_and_redirects_to_billing(shop) -> None:
     assert "Shop Pro — $29/month" in billing.text
     assert "Single-Quote Pass — $4.99 one-time" in billing.text
     assert "Billing not configured yet." in billing.text
+    assert "Pick your plan" in billing.text
+    assert "focused-shell" in billing.text
+    assert "Account" in billing.text
+    assert "Plan" in billing.text
+    assert "Quote" in billing.text
 
     factory = make_session_factory(make_engine(str(get_settings().database_url)))
     with factory() as session:

@@ -164,8 +164,9 @@ def test_signed_out_production_cannot_load_another_tenants_book(
     client = _client()
     landing = client.get("/")
     assert landing.status_code == 200
-    assert "Sign in to estimate" in landing.text
-    assert 'href="/login?next=/estimate"' in landing.text
+    assert "Quote faster. Win more jobs." in landing.text
+    assert 'href="/login"' in landing.text
+    assert 'href="/signup"' in landing.text
     assert A_BAND not in landing.text
     assert B_BAND not in landing.text
     home = client.get("/estimate", follow_redirects=False)

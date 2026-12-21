@@ -89,19 +89,73 @@ def test_home_renders(client: TestClient) -> None:
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     page = response.text
-    assert "Price a countertop job in minutes." in page
+    assert "Quote faster. Win more jobs." in page
+    assert "Countertop &amp; stone estimating built for shops." in page
     assert "Inchquote" in page
     assert "<title>Inchquote</title>" in page
-    assert 'href="/estimate"' in page
-    assert 'href="/quotes"' in page
-    assert "good, better, and best" in page
+    assert 'href="/signup"' in page
+    assert 'action="/signup"' in page
+    assert 'href="/login"' in page
+    assert 'href="/forgot-password"' in page
+    assert "Start free shop setup" in page
+    assert "Create account / Sign up" in page
+    assert "Sign in to your shop" in page
+    assert 'alt="INCHQUOTE"' in page
+    assert "inchquote-lockup-light.svg" in page
+    assert "data-nav-toggle" in page
+    assert 'aria-expanded="false"' in page
+    assert 'href="/quotes"' not in page
+    assert "Create shop account" in page
+    assert "Pick your plan" in page
+    assert "Send your first quote" in page
+    assert "$29/mo" in page
+    assert "$4.99" in page
+    assert "Good/Better/Best" in page
     assert "PDF" in page
     assert "og-card.png" in page
     assert "apple-touch-icon.png" in page
+    assert "inchquote-lockup-dark.svg" in page
+    assert "focused-shell" in page
+    assert 'href="/estimate"' not in page
+    assert "Book price" not in page
+    assert "$50.00" not in page
+    assert "$60.00" not in page
     assert "This screen does not" not in page
     assert "Nothing on this site is a shop logo" not in page
     assert "Example Countertops" not in page
     assert "Not Found" not in page
+    _assert_no_leaks(page)
+
+
+def _header(html: str) -> str:
+    return html.split("<header", 1)[1].split("</header>", 1)[0]
+
+
+def test_signed_out_header_hides_estimate_and_quotes(client: TestClient) -> None:
+    for path in ("/", "/login", "/signup", "/privacy"):
+        page = client.get(path)
+        assert page.status_code == 200
+        header = _header(page.text)
+        assert 'alt="INCHQUOTE"' in header
+        assert "inchquote-lockup-light.svg" in header
+        assert "data-nav-toggle" in header
+        assert 'aria-controls="site-menu"' in header
+        assert "Create account / Sign up" in header
+        assert 'href="/signup"' in header
+        assert 'href="/login"' in header
+        assert 'href="/privacy"' in header
+        assert 'href="/estimate"' not in header
+        assert 'href="/quotes"' not in header
+        assert "New Estimate" not in header
+        assert "Saved Quotes" not in header
+        _assert_no_leaks(page.text)
+
+
+def test_signed_out_home_does_not_leak_tenant_prices(client: TestClient) -> None:
+    page = client.get("/").text
+    assert "Book price for Quartz" not in page
+    assert "installed_price" not in page
+    assert "internal_breakdown" not in page
     _assert_no_leaks(page)
 
 
@@ -258,9 +312,13 @@ def test_static_assets_and_script_hide_costs(client: TestClient) -> None:
     assert root.joinpath("templates/quotes.html").is_file()
     assert root.joinpath("templates/quote.html").is_file()
     assert root.joinpath("templates/login.html").is_file()
+    assert root.joinpath("templates/signup.html").is_file()
+    assert root.joinpath("templates/billing.html").is_file()
+    assert root.joinpath("templates/onboard_steps.html").is_file()
     assert root.joinpath("static/app.css").is_file()
     assert root.joinpath("static/estimate.js").is_file()
     assert root.joinpath("static/quotes.js").is_file()
+    assert root.joinpath("static/nav.js").is_file()
     assert root.joinpath("static/brand/png/og-card.png").is_file()
     assert root.joinpath("static/fonts/BarlowCondensed-ExtraBold.woff2").is_file()
 
@@ -271,6 +329,7 @@ def test_static_assets_and_script_hide_costs(client: TestClient) -> None:
     font = client.get("/static/fonts/Inter-Regular.woff2")
     script = client.get("/static/estimate.js")
     quotes_script = client.get("/static/quotes.js")
+    nav_script = client.get("/static/nav.js")
     assert css.status_code == 200
     assert "text/css" in css.headers["content-type"]
     assert tokens.status_code == 200
@@ -283,6 +342,9 @@ def test_static_assets_and_script_hide_costs(client: TestClient) -> None:
     assert "tabular-nums" in css.text
     assert script.status_code == 200
     assert quotes_script.status_code == 200
+    assert nav_script.status_code == 200
+    assert "aria-expanded" in nav_script.text
+    assert "Escape" in nav_script.text
     text = script.text
     assert "sessionStorage" not in text
     assert "X-API-Key" not in text

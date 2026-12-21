@@ -194,6 +194,33 @@ def test_login_sets_cookie_and_scopes_quotes(shop) -> None:
     assert "API key" not in estimate.text
 
 
+def test_signed_in_home_redirects_to_estimate(shop) -> None:
+    client, _keys = shop
+    anonymous = client.get("/", follow_redirects=False)
+    assert anonymous.status_code == 200
+    assert "Quote faster. Win more jobs." in anonymous.text
+    assert 'href="/signup"' in anonymous.text
+    assert 'href="/login"' in anonymous.text
+    logged_in = _login(client, next="/estimate")
+    assert logged_in.status_code == 303
+    home = client.get("/", follow_redirects=False)
+    assert home.status_code == 303
+    assert home.headers["location"] == "/estimate"
+    estimate = client.get("/estimate")
+    assert estimate.status_code == 200
+    header = estimate.text.split("<header", 1)[1].split("</header>", 1)[0]
+    assert 'alt="INCHQUOTE"' in header
+    assert "New Estimate" in header
+    assert 'href="/estimate"' in header
+    assert "Saved Quotes" in header
+    assert 'href="/quotes"' in header
+    assert 'href="/billing"' in header
+    assert 'href="/privacy"' in header
+    assert 'action="/logout"' in header
+    assert "Create account / Sign up" not in header
+    assert 'href="/signup"' not in header
+
+
 def test_production_estimate_requires_shop_sign_in(shop, monkeypatch: pytest.MonkeyPatch) -> None:
     client, _keys = shop
     monkeypatch.setenv("STONE_ESTIMATOR_ENVIRONMENT", "production")

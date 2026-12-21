@@ -1,32 +1,36 @@
 {% extends "base.html" %}
 {% block title %}Sign in · {{ app_name }}{% endblock %}
 {% block content %}
-  <div class="wrap login-page">
-    <p class="eyebrow">Shop</p>
-    <h1>Sign in</h1>
-    <p class="lede">Use the shop account created for this company. Saving quotes and opening the quote list need a signed-in session.</p>
-    {% if notice %}
-    <div class="notice" role="status">
-      <p>{{ notice }}</p>
-    </div>
-    {% endif %}
-    {% if error %}
-    <div class="errors" role="alert" tabindex="-1">
-      <h2>Could not sign in</h2>
-      <p>{{ error }}</p>
-    </div>
-    {% endif %}
-    <form class="login-form" method="post" action="/login">
-      <input type="hidden" name="next" value="{{ next_path }}">
-      <label for="email">Email</label>
-      <input id="email" name="email" type="email" autocomplete="username" value="{{ email }}" required maxlength="320">
-      <label for="password">Password</label>
-      <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="200">
-      <p class="fine"><a href="/forgot-password">Forgot password?</a></p>
-      <p class="fine"><a href="/signup">Need a shop account? Start here</a></p>
-      <div class="action-row">
-        <button class="button button-primary" type="submit">Sign in</button>
+  <div class="onboard">
+    <section class="onboard-card" aria-labelledby="login-heading">
+      {% include "onboard_lockup.html" %}
+      <h1 id="login-heading">Sign in</h1>
+      <p class="lede">Sign in to your shop to estimate jobs and send branded quotes.</p>
+      {% if notice %}
+      <div class="notice" role="status">
+        <p>{{ notice }}</p>
       </div>
-    </form>
+      {% endif %}
+      {% if error %}
+      <div class="errors" role="alert" tabindex="-1">
+        <h2>Could not sign in</h2>
+        <p>{{ error }}</p>
+      </div>
+      {% endif %}
+      <form class="login-form" method="post" action="/login">
+        <input type="hidden" name="next" value="{{ next_path }}">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="username" value="{{ email }}" required maxlength="320">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="200">
+        <p class="fine"><a href="/forgot-password">Forgot password?</a></p>
+        <div class="action-row">
+          <button class="button button-primary" type="submit">Sign in</button>
+        </div>
+      </form>
+      <p class="onboard-switch">
+        <a class="button" href="/signup">Create account / Sign up</a>
+      </p>
+    </section>
   </div>
 {% endblock %}

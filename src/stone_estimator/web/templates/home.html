@@ -1,59 +1,35 @@
 {% extends "base.html" %}
 {% block title %}{{ app_name }}{% endblock %}
 {% block content %}
-  <section class="hero">
-    <div class="wrap">
-      <p class="eyebrow">Quote faster. Win more jobs.</p>
-      {% if shop_user %}
-      <h1>Price a countertop job in minutes.</h1>
-      <p class="lede">Enter the pieces, choose a material, and get a clear total from this shop’s price book. Save the quote and download a PDF when you are ready to send it.</p>
-      <p class="hero-actions">
-        <a class="button button-primary" href="/estimate">Start an estimate</a>
-        <a class="button" href="/quotes">View saved quotes</a>
-      </p>
-      {% elif estimate_requires_sign_in %}
-      <h1>Sign in to price a countertop job.</h1>
-      <p class="lede">Inchquote is the shop tool for fabricators and designers. Sign in with the shop account to open the price book, run an estimate, and save a quote.</p>
-      <p class="hero-actions">
-        <a class="button button-primary" href="/login?next=/estimate">Sign in to estimate</a>
-        <a class="button" href="/login?next=/quotes">View saved quotes</a>
-      </p>
-      {% else %}
-      <h1>Price a countertop job in minutes.</h1>
-      <p class="lede">Enter the pieces, choose a material, and get a clear total with good, better, and best options. Save the quote and download a PDF when you are ready to send it.</p>
-      <p class="hero-actions">
-        <a class="button button-primary" href="/estimate">Start an estimate</a>
-        <a class="button" href="/quotes">View saved quotes</a>
-      </p>
-      {% endif %}
-      <ul class="samples" aria-hidden="true">
-        <li><span class="swatch swatch-good"></span><span>Good</span></li>
-        <li><span class="swatch swatch-better"></span><span>Better</span></li>
-        <li><span class="swatch swatch-best"></span><span>Best</span></li>
-      </ul>
-    </div>
-  </section>
-  <section class="band" aria-labelledby="how-heading">
-    <div class="wrap">
-      <h2 id="how-heading">How it works</h2>
-      <ol class="steps">
-        <li>
-          <h3>Measure in inches</h3>
-          <p>Length and depth for each piece. Square feet are calculated for you. Quartz, granite, quartzite, or marble, at 2 cm or 3 cm.</p>
-        </li>
-        <li>
-          <h3>Compare budget options</h3>
-          <p>Good, better, and best totals, with the deposit split and card fee on each option. Pick the one you want to quote.</p>
-        </li>
-        <li>
-          <h3>Save and send</h3>
-          <p>Add the customer, save the quote, finalize it, and download a PDF that uses your shop’s branding.</p>
-        </li>
-      </ol>
-    </div>
-  </section>
-  <section class="wrap note-block">
-    <h2>Confirm before a quote goes out</h2>
-    <p>A ballpark is subject to change until the job is measured. Anything that needs a closer look is marked needs review, so you can settle it before the quote is finalized.</p>
-  </section>
+  <div class="onboard">
+    <section class="onboard-card" aria-labelledby="onboard-heading">
+      {% include "onboard_lockup.html" %}
+      <h1 id="onboard-heading">Quote faster. Win more jobs.</h1>
+      <p class="lede">Countertop &amp; stone estimating built for shops.</p>
+      {% set onboard_detail = true %}
+      {% include "onboard_steps.html" %}
+      <form class="onboard-form" method="get" action="/signup">
+        <label for="shop_name">Shop name</label>
+        <input id="shop_name" name="shop_name" type="text" autocomplete="organization" maxlength="200">
+        <label for="email">Work email</label>
+        <input id="email" name="email" type="email" autocomplete="username" maxlength="320">
+        <div class="action-row">
+          <button class="button button-primary" type="submit">Start free shop setup</button>
+        </div>
+        <p class="fine"><a href="/signup">Create account / Sign up</a></p>
+      </form>
+      <div class="onboard-return">
+        <p class="fine">Already running a shop on {{ app_name }}?</p>
+        <p class="onboard-return-links">
+          <a class="button" href="/login">Sign in to your shop</a>
+          <a href="/forgot-password">Forgot password?</a>
+        </p>
+      </div>
+    </section>
+    <ul class="trust-strip">
+      <li>Natural stone &amp; quartz estimating (built-in Quartz silica, heat &amp; chemical disclosure)</li>
+      <li>Branded shop PDF quotes in under 60 seconds</li>
+      <li>Private shop price book — your rates stay locked to your account</li>
+    </ul>
+  </div>
 {% endblock %}

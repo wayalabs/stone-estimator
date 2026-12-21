@@ -1,0 +1,29 @@
+<ol class="onboard-steps{% if onboard_detail %} onboard-steps-detail{% endif %}" aria-label="Shop setup">
+  <li class="{% if onboard_step == 1 %}is-current{% elif onboard_step and onboard_step > 1 %}is-done{% endif %}">
+    <span class="onboard-num" aria-hidden="true">1</span>
+    <span class="onboard-copy">
+      <span class="onboard-label">{% if onboard_detail %}Create shop account{% else %}Account{% endif %}</span>
+      {% if onboard_detail %}
+      <span class="onboard-detail">Shop name, work email, and password</span>
+      {% endif %}
+    </span>
+  </li>
+  <li class="{% if onboard_step == 2 %}is-current{% elif onboard_step and onboard_step > 2 %}is-done{% endif %}">
+    <span class="onboard-num" aria-hidden="true">2</span>
+    <span class="onboard-copy">
+      <span class="onboard-label">{% if onboard_detail %}Pick your plan{% else %}Plan{% endif %}</span>
+      {% if onboard_detail %}
+      <span class="onboard-detail">Shop Pro $29/mo unlimited or Single-Quote Pass $4.99 — cancel anytime</span>
+      {% endif %}
+    </span>
+  </li>
+  <li class="{% if onboard_step == 3 %}is-current{% elif onboard_step and onboard_step > 3 %}is-done{% endif %}">
+    <span class="onboard-num" aria-hidden="true">3</span>
+    <span class="onboard-copy">
+      <span class="onboard-label">{% if onboard_detail %}Send your first quote{% else %}Quote{% endif %}</span>
+      {% if onboard_detail %}
+      <span class="onboard-detail">Instant Good/Better/Best estimates and branded PDF quotes</span>
+      {% endif %}
+    </span>
+  </li>
+</ol>

@@ -1,6 +1,58 @@
 {% extends "base.html" %}
 {% block title %}Billing · {{ app_name }}{% endblock %}
 {% block content %}
+  {% if onboarding %}
+  <div class="onboard onboard-wide">
+    <section class="onboard-card onboard-card-wide" aria-labelledby="billing-heading">
+      {% include "onboard_lockup.html" %}
+      {% set onboard_detail = false %}
+      {% include "onboard_steps.html" %}
+      <h1 id="billing-heading">Pick your plan</h1>
+      <p class="lede">Choose Shop Pro for unlimited estimates and branded PDF quotes, or buy a Single-Quote Pass for one saved quote.</p>
+      {% if needed %}
+      <div class="errors" role="alert" tabindex="-1">
+        <h2>A plan is needed to continue</h2>
+        <p>Shop Pro is $29/month for unlimited estimates and branded PDF quotes. A Single-Quote Pass is $4.99 for one full estimate and PDF quote, with no subscription required.</p>
+      </div>
+      {% endif %}
+      {% if notice %}
+      <div class="notice" role="status">
+        <p>{{ notice }}</p>
+      </div>
+      {% endif %}
+      {% if error %}
+      <div class="errors" role="alert" tabindex="-1">
+        <h2>Billing could not continue</h2>
+        <p>{{ error }}</p>
+      </div>
+      {% endif %}
+      {% if not billing_configured %}
+      <div class="notice" role="status">
+        <p>Billing not configured yet.</p>
+      </div>
+      {% endif %}
+      <p class="fine">Current plan: {{ plan_label }}{% if quote_credits %} · {{ quote_credits }} quote credit{% if quote_credits != 1 %}s{% endif %}{% endif %}</p>
+      <div class="billing-offers">
+        <section class="billing-offer">
+          <h2>Shop Pro — $29/month</h2>
+          <p>Unlimited estimates and branded PDF quotes. Cancel anytime.</p>
+          <form method="post" action="/billing/checkout">
+            <input type="hidden" name="offer" value="pro">
+            <button class="button button-primary" type="submit"{% if not billing_configured %} disabled{% endif %}>Start Shop Pro</button>
+          </form>
+        </section>
+        <section class="billing-offer">
+          <h2>Single-Quote Pass — $4.99 one-time</h2>
+          <p>1 full estimate and PDF quote credit. No subscription required.</p>
+          <form method="post" action="/billing/checkout">
+            <input type="hidden" name="offer" value="pass">
+            <button class="button" type="submit"{% if not billing_configured %} disabled{% endif %}>Buy a Single-Quote Pass</button>
+          </form>
+        </section>
+      </div>
+    </section>
+  </div>
+  {% else %}
   <div class="wrap billing-page">
     <p class="eyebrow">Shop</p>
     <h1>Billing</h1>
@@ -53,4 +105,5 @@
     {% endif %}
     <p class="fine"><a href="/estimate">Back to the estimator</a> · <a href="/quotes">Saved quotes</a></p>
   </div>
+  {% endif %}
 {% endblock %}
