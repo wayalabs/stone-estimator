@@ -100,6 +100,8 @@ def _page(
     body["on_estimate"] = path.startswith("/estimate")
     body["on_quotes"] = path.startswith("/quotes")
     body["on_home"] = path == "/"
+    body["on_signup"] = path.startswith("/signup")
+    body["on_signin"] = path.startswith("/login")
     body["on_login"] = (
         path.startswith("/login")
         or path.startswith("/signup")
@@ -107,6 +109,17 @@ def _page(
         or path.startswith("/reset-password")
     )
     body["on_billing"] = path.startswith("/billing")
+    focused = bool(body.get("focused_shell"))
+    if path == "/" or path.startswith(("/login", "/signup", "/forgot-password", "/reset-password")):
+        focused = True
+    body["focused_shell"] = focused
+    if "onboard_step" not in body:
+        if path == "/" or path.startswith("/signup"):
+            body["onboard_step"] = 1
+        elif path.startswith("/billing") and focused:
+            body["onboard_step"] = 2
+        else:
+            body["onboard_step"] = None
     headers = dict(_HTML_HEADERS)
     if extra_headers:
         headers.update(extra_headers)
@@ -167,12 +180,17 @@ async def _raw_form(request: Request) -> dict[str, str | list[str]]:
 
 @router.get("/")
 def home(request: Request, settings: SettingsDep):
+    user = current_shop_user(request, settings)
+    if user is not None:
+        return RedirectResponse("/estimate", status_code=303)
     return _page(
         request,
         "home.html",
         {
             "app_name": settings.app_name,
-            "estimate_requires_sign_in": settings.database_config_required,
+            "shop_user": None,
+            "focused_shell": True,
+            "onboard_step": 1,
         },
     )
 
@@ -214,6 +232,7 @@ def login_page(
             "notice": notice,
             "email": "",
             "shop_user": None,
+            "focused_shell": True,
         },
     )
 
@@ -239,6 +258,7 @@ async def login_submit(request: Request, settings: SettingsDep):
                 "notice": None,
                 "email": email,
                 "shop_user": None,
+                "focused_shell": True,
             },
             status_code=exc.status_code,
             extra_headers=dict(exc.headers) if exc.headers else None,
@@ -254,6 +274,7 @@ async def login_submit(request: Request, settings: SettingsDep):
                 "notice": None,
                 "email": email,
                 "shop_user": None,
+                "focused_shell": True,
             },
             status_code=503,
         )
@@ -273,6 +294,7 @@ async def login_submit(request: Request, settings: SettingsDep):
                 "notice": None,
                 "email": email,
                 "shop_user": None,
+                "focused_shell": True,
             },
             status_code=401,
         )
@@ -312,6 +334,7 @@ def _forgot_page(
             "notice": notice,
             "email": email,
             "shop_user": None,
+            "focused_shell": True,
         },
         status_code=status_code,
         extra_headers=extra_headers,
@@ -337,6 +360,7 @@ def _reset_page(
             "token": token if usable else "",
             "usable": usable,
             "shop_user": None,
+            "focused_shell": True,
         },
         status_code=status_code,
         extra_headers=extra_headers,
@@ -615,6 +639,8 @@ def _signup_page(
             "shop_name": shop_name,
             "email": email,
             "shop_user": None,
+            "focused_shell": True,
+            "onboard_step": 1,
         },
         status_code=status_code,
         extra_headers=extra_headers,
@@ -622,11 +648,21 @@ def _signup_page(
 
 
 @router.get("/signup")
-def signup_page(request: Request, settings: SettingsDep):
+def signup_page(
+    request: Request,
+    settings: SettingsDep,
+    shop_name: str | None = None,
+    email: str | None = None,
+):
     user = current_shop_user(request, settings)
     if user is not None:
         return RedirectResponse("/estimate", status_code=303)
-    return _signup_page(request, settings)
+    return _signup_page(
+        request,
+        settings,
+        shop_name=(shop_name or "")[:200],
+        email=(email or "")[:320],
+    )
 
 
 @router.post("/signup")
@@ -712,6 +748,11 @@ def _billing_page(
         notice = "Payment received. Access updates as soon as Stripe confirms it."
     if notice is None and checkout == "cancel":
         notice = "Checkout was canceled. You can choose a plan whenever you are ready."
+    onboarding = (
+        entitlement.plan_status == "free"
+        and entitlement.quote_credits == 0
+        and not entitlement.can_generate
+    )
     return _page(
         request,
         "billing.html",
@@ -725,6 +766,9 @@ def _billing_page(
             "plan_label": _plan_label(entitlement.plan_status),
             "quote_credits": entitlement.quote_credits,
             "stripe_customer_id": entitlement.stripe_customer_id,
+            "focused_shell": onboarding,
+            "onboarding": onboarding,
+            "onboard_step": 2 if onboarding else None,
         },
         status_code=status_code,
     )

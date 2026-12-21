@@ -73,8 +73,12 @@ _MEASURE_JS = """
   }
   const header = document.querySelector(".site-header");
   const progress = document.getElementById("wizard-progress");
+  const lockup = document.querySelector(".wordmark .lockup");
+  const toggle = document.querySelector("[data-nav-toggle]");
   const headerRect = header ? header.getBoundingClientRect() : null;
   const progressRect = progress && visible(progress) ? progress.getBoundingClientRect() : null;
+  const lockupRect = lockup && visible(lockup) ? lockup.getBoundingClientRect() : null;
+  const toggleRect = toggle && visible(toggle) ? toggle.getBoundingClientRect() : null;
   return {
     path: location.pathname,
     scrollWidth: document.documentElement.scrollWidth,
@@ -82,6 +86,19 @@ _MEASURE_JS = """
     legends,
     headerBottom: headerRect ? headerRect.bottom : 0,
     progressTop: progressRect ? progressRect.top : null,
+    lockup: lockupRect && {
+      left: lockupRect.left,
+      right: lockupRect.right,
+      width: lockupRect.width,
+      height: lockupRect.height,
+    },
+    toggle: toggleRect && {
+      left: toggleRect.left,
+      right: toggleRect.right,
+      width: toggleRect.width,
+      height: toggleRect.height,
+    },
+    lockupAlt: lockup ? lockup.getAttribute("alt") : "",
   };
 })()
 """
@@ -97,6 +114,8 @@ def test_css_keeps_titles_inside_the_frame() -> None:
     assert "h2 { font-size: clamp(" in CSS
     assert "overflow-x: clip" in CSS
     assert ".hero" in CSS
+    assert ".onboard-card" in CSS
+    assert ".onboard-steps" in CSS
     assert ".quote-card" in CSS
     assert "float: left" in CSS
     assert "legend + *" in CSS
@@ -309,6 +328,19 @@ def _assert_layout(measurement: dict, width: int) -> None:
         assert legend["bottom"] <= fieldset["bottom"] - LEGEND_INSET_PX, item
     if measurement["path"] == "/estimate" and measurement["progressTop"] is not None:
         assert measurement["progressTop"] >= measurement["headerBottom"] + 8, measurement
+    lockup = measurement.get("lockup")
+    toggle = measurement.get("toggle")
+    assert lockup is not None, measurement
+    assert measurement.get("lockupAlt") == "INCHQUOTE"
+    assert lockup["width"] >= 120, lockup
+    assert lockup["height"] >= 28, lockup
+    assert lockup["left"] >= 0, lockup
+    assert lockup["right"] <= measurement["innerWidth"], lockup
+    if toggle is not None:
+        assert toggle["width"] >= 44, toggle
+        assert toggle["height"] >= 44, toggle
+        assert toggle["right"] <= measurement["innerWidth"], toggle
+        assert toggle["left"] >= lockup["right"], (lockup, toggle)
 
 
 def test_legends_sit_inside_fieldset_cards(live_app: str, chrome_debugger: str) -> None:

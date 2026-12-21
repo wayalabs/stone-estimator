@@ -60,4 +60,6 @@ def test_privacy_contact_html_is_escaped() -> None:
 def test_privacy_page_sets_no_cookies_and_no_secrets() -> None:
     response = _client().get("/privacy")
     assert "set-cookie" not in response.headers
-    assert "<script" not in response.text
+    assert response.text.count("<script") == 1
+    assert "static/nav.js" in response.text
+    assert "googletagmanager" not in response.text.lower()

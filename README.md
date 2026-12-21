@@ -44,7 +44,7 @@ Then open http://127.0.0.1:8000/ for the shop pages, or http://127.0.0.1:8000/do
 
 | Page | What it does |
 |---|---|
-| `GET /` | Product home. No shop name or logo. |
+| `GET /` | Signed-out Inchquote onboarding ramp. Signed-in shops are sent to `/estimate`. |
 | `GET` and `POST /estimate` | Stepped inch intake. Loads the price book's sell rate and add-on prices. Prices the job on submit. |
 | `GET /login` | Shop sign-in. |
 | `GET` and `POST /signup` | Self-serve shop signup. Creates a tenant, starter price book, and login. |
