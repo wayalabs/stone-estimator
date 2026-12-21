@@ -383,7 +383,9 @@ def _selected(prices: list[BookPrice], category: str) -> BookPrice | None:
 def _parse_pieces(rows: list[PieceField], area: str, splash: str, errors: list[str]) -> list[dict]:
     parsed: list[dict] = []
     for index, row in enumerate(rows, start=1):
-        if not row.length_in and not row.depth_in and not row.label:
+        # A trailing draft often still has the default depth (25.5) and no length.
+        # Skip that unused row when another piece is already complete.
+        if not row.length_in and not row.label:
             continue
         if not row.length_in or not row.depth_in:
             errors.append(f"Piece {index} needs a length and a depth, in inches.")

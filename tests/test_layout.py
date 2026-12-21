@@ -24,7 +24,7 @@ CSS = (REPO_ROOT / "src" / "stone_estimator" / "web" / "static" / "app.css").rea
     encoding="utf-8"
 )
 
-LAYOUT_WIDTHS = (360, 390, 1280)
+LAYOUT_WIDTHS = (360, 375, 390, 1280)
 LAYOUT_PATHS = ("/", "/estimate", "/login", "/quotes", "/quotes/1", "/privacy")
 LEGEND_INSET_PX = 8
 
@@ -60,11 +60,17 @@ _MEASURE_JS = """
       },
     });
   }
+  const header = document.querySelector(".site-header");
+  const progress = document.getElementById("wizard-progress");
+  const headerRect = header ? header.getBoundingClientRect() : null;
+  const progressRect = progress && visible(progress) ? progress.getBoundingClientRect() : null;
   return {
     path: location.pathname,
     scrollWidth: document.documentElement.scrollWidth,
     innerWidth: window.innerWidth,
     legends,
+    headerBottom: headerRect ? headerRect.bottom : 0,
+    progressTop: progressRect ? progressRect.top : null,
   };
 })()
 """
@@ -290,6 +296,8 @@ def _assert_layout(measurement: dict, width: int) -> None:
         assert legend["left"] >= fieldset["left"] + LEGEND_INSET_PX, item
         assert legend["right"] <= fieldset["right"] - LEGEND_INSET_PX, item
         assert legend["bottom"] <= fieldset["bottom"] - LEGEND_INSET_PX, item
+    if measurement["path"] == "/estimate" and measurement["progressTop"] is not None:
+        assert measurement["progressTop"] >= measurement["headerBottom"] + 8, measurement
 
 
 def test_legends_sit_inside_fieldset_cards(live_app: str, chrome_debugger: str) -> None:
@@ -335,5 +343,53 @@ def test_legends_sit_inside_fieldset_cards(live_app: str, chrome_debugger: str) 
                     "Edges, sinks, and extras",
                 }
                 _assert_layout(step_two, width)
+
+                await page.open(f"{live_app}/estimate")
+                collapsed = await page.evaluate(
+                    """
+                    (() => {
+                      const length = document.querySelector("[name=piece_length_in]");
+                      const depth = document.querySelector("[name=piece_depth_in]");
+                      if (length) length.value = "90";
+                      if (depth) depth.value = "36.5";
+                      length.dispatchEvent(new Event("input", { bubbles: true }));
+                      document.getElementById("add-piece").click();
+                      const rows = [...document.querySelectorAll("[data-piece]")];
+                      const summary = rows[0].querySelector("[data-piece-summary]");
+                      const editors = rows.map((row) => {
+                        const editor = row.querySelector("[data-piece-editor]");
+                        return editor && getComputedStyle(editor).display !== "none";
+                      });
+                      return {
+                        count: rows.length,
+                        collapsed: rows[0].classList.contains("is-collapsed"),
+                        summary: summary ? summary.textContent : "",
+                        editors,
+                        draftLength: rows[1]
+                          ? rows[1].querySelector("[name=piece_length_in]").value
+                          : null,
+                      };
+                    })()
+                    """
+                )
+                assert collapsed["count"] == 2
+                assert collapsed["collapsed"] is True
+                assert "90 × 36.5 in" in collapsed["summary"]
+                assert collapsed["editors"] == [False, True]
+                await page.evaluate(
+                    """
+                    (() => {
+                      document.querySelector("[data-next-step]").click();
+                      return true;
+                    })()
+                    """
+                )
+                continued = await page.measure()
+                assert {item["text"] for item in continued["legends"]} == {
+                    "Material",
+                    "Job",
+                    "Edges, sinks, and extras",
+                }
+                _assert_layout(continued, width)
 
     asyncio.run(run())

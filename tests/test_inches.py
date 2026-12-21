@@ -99,6 +99,24 @@ def test_t001_book_price_is_loaded_without_internal_rates() -> None:
     assert "min_profit" not in blob
 
 
+def test_blank_trailing_piece_row_is_ignored() -> None:
+    state = prepare_form(
+        _job(
+            piece_length_in=["120", ""],
+            piece_depth_in=["25.5", "25.5"],
+            piece_label=["Run", ""],
+            backsplash_height_in="0",
+        ),
+        Settings(data_dir=DATA_DIR),
+        price=True,
+    )
+    assert state.errors == []
+    assert state.request is not None
+    assert [(piece.label, piece.length_in, piece.depth_in) for piece in state.request.pieces] == [
+        ("Run", 120.0, 25.5)
+    ]
+
+
 def test_missing_price_book_is_an_error() -> None:
     state = prepare_form(
         {"tenant_id": "missing-book"},

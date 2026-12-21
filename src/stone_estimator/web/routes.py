@@ -127,7 +127,14 @@ async def _raw_form(request: Request) -> dict[str, str | list[str]]:
 
 @router.get("/")
 def home(request: Request, settings: SettingsDep):
-    return _page(request, "home.html", {"app_name": settings.app_name})
+    return _page(
+        request,
+        "home.html",
+        {
+            "app_name": settings.app_name,
+            "estimate_requires_sign_in": settings.database_config_required,
+        },
+    )
 
 
 @router.get("/privacy")
@@ -259,6 +266,9 @@ async def estimate(request: Request, settings: SettingsDep):
     pricing = request.method == "POST"
     raw = await _raw_form(request)
     user = current_shop_user(request, settings)
+    # Production is a shop tool: signed-out visitors never see a price book.
+    if settings.database_config_required and user is None:
+        return _login_redirect("/estimate")
     csrf_error = None
     if pricing:
         try:
