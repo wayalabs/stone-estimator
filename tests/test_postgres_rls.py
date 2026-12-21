@@ -714,17 +714,39 @@ def test_password_reset_tokens_follow_tenant_rls_and_hash_lookup(pg: Postgres, s
         )
         rows = conn.execute(text("SELECT tenant_id, token_hash FROM password_reset_tokens")).all()
         assert rows == [("tenant-a", hash_a)]
+        # Hash lookup is SELECT-only. An UPDATE with no tenant setting matches no
+        # writable rows; Postgres does not raise, it simply changes nothing.
+        updated = conn.execute(
+            text(
+                """
+                UPDATE password_reset_tokens
+                SET used_at = CURRENT_TIMESTAMP
+                WHERE token_hash = :digest
+                """
+            ),
+            {"digest": hash_a},
+        )
+        assert updated.rowcount == 0
         with pytest.raises(DBAPIError, match="row-level security"):
             conn.execute(
                 text(
                     """
-                    UPDATE password_reset_tokens
-                    SET used_at = CURRENT_TIMESTAMP
-                    WHERE token_hash = :digest
+                    INSERT INTO password_reset_tokens (
+                        tenant_id, user_id, token_hash, expires_at, created_at
+                    ) VALUES (
+                        'tenant-a', :user_id, :digest,
+                        CURRENT_TIMESTAMP + interval '30 minutes', CURRENT_TIMESTAMP
+                    )
                     """
                 ),
-                {"digest": hash_a},
+                {"user_id": ids["tenant-a"], "digest": "d" * 64},
             )
+    with pg.admin.connect() as conn:
+        unused = conn.execute(
+            text("SELECT used_at FROM password_reset_tokens WHERE token_hash = :digest"),
+            {"digest": hash_a},
+        ).scalar_one()
+        assert unused is None
     with _bound(pg.app, "tenant-a") as conn:
         seen = conn.execute(text("SELECT tenant_id FROM password_reset_tokens")).scalars().all()
         assert seen == ["tenant-a"]
