@@ -14,7 +14,7 @@ total -> payment schedule -> card option.
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
-from stone_estimator.pipeline.materials import resolve_material
+from stone_estimator.pipeline.materials import UnsupportedMaterialError, resolve_material
 from stone_estimator.pipeline.models import (
     CustomerType,
     LineItem,
@@ -133,8 +133,8 @@ def _price_rate_mode(
     rate = request.rate_cents_per_sq_ft
     if rate is None:
         raise PricingConfigError("rate mode needs rate_cents_per_sq_ft")
-    band = price_list.materials[request.material_category]
-    if band.min_cents_per_sq_ft is None or band.max_cents_per_sq_ft is None:
+    band = price_list.material_band(request.material_category)
+    if band is None or band.min_cents_per_sq_ft is None or band.max_cents_per_sq_ft is None:
         flags.append(
             ReviewFlag(
                 code="price_band_missing",
@@ -341,22 +341,25 @@ def price_quote(
     on = request.quote_date or today or date.today()
     price_list = book.active_price_list(on)
 
-    resolved = resolve_material(
-        request.material_category,
-        request.material_name,
-        specified_material=request.specified_material,
-        override=request.material_override,
-    )
+    try:
+        resolved = resolve_material(
+            request.material_category,
+            request.material_name,
+            specified_material=request.specified_material,
+            override=request.material_override,
+        )
+    except UnsupportedMaterialError as exc:
+        raise PricingConfigError(str(exc)) from exc
     if resolved.substituted:
         flags.append(
             ReviewFlag(code="material_substituted", severity="low", message=resolved.note or "")
         )
     request_for_pricing = request.model_copy(update={"material_category": resolved.category})
-    if resolved.category not in price_list.materials:
+    band = price_list.material_band(resolved.category)
+    if band is None:
         raise PricingConfigError(
             f"no price-book entry for {resolved.category.value} in price list {price_list.id}"
         )
-    band = price_list.materials[resolved.category]
     if band.thickness and band.thickness != request.thickness:
         flags.append(
             ReviewFlag(

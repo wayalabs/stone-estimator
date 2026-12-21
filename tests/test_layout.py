@@ -217,12 +217,12 @@ class _ChromePage:
                     raise AssertionError(f"Chrome {method} failed: {payload['error']}")
                 return payload.get("result") or {}
 
-    async def set_width(self, width: int) -> None:
+    async def set_width(self, width: int, height: int = 900) -> None:
         await self.call(
             "Emulation.setDeviceMetricsOverride",
             {
                 "width": width,
-                "height": 900,
+                "height": height,
                 "deviceScaleFactor": 1,
                 "mobile": width < 800,
             },
@@ -400,5 +400,67 @@ def test_legends_sit_inside_fieldset_cards(live_app: str, chrome_debugger: str) 
                     "Edges, sinks, and extras",
                 }
                 _assert_layout(continued, width)
+
+    asyncio.run(run())
+
+
+def test_quartz_disclosure_modal_fits_phone_viewports(live_app: str, chrome_debugger: str) -> None:
+    async def run() -> None:
+        async with _ChromePage(chrome_debugger) as page:
+            for width, height in ((375, 667), (375, 520), (360, 640)):
+                await page.set_width(width, height)
+                await page.set_page_script(True)
+                await page.open(f"{live_app}/estimate")
+                opened = await page.evaluate(
+                    """
+                    (() => {
+                      const length = document.querySelector("[name=piece_length_in]");
+                      if (length) length.value = "120";
+                      const next = document.querySelector("[data-next-step]");
+                      if (next) next.click();
+                      return new Promise((resolve) => {
+                        window.setTimeout(() => {
+                          const modal = document.getElementById("quartz-disclosure-modal");
+                          const title = document.getElementById("quartz-disclosure-title");
+                          const switchBtn = document.getElementById("quartz-switch-natural");
+                          const continueBtn = document.getElementById("quartz-continue");
+                          const box = (el) => {
+                            const rect = el.getBoundingClientRect();
+                            return {
+                              top: rect.top,
+                              left: rect.left,
+                              right: rect.right,
+                              bottom: rect.bottom,
+                              width: rect.width,
+                              height: rect.height,
+                            };
+                          };
+                          resolve({
+                            open: Boolean(modal && modal.open),
+                            innerWidth: window.innerWidth,
+                            innerHeight: window.innerHeight,
+                            scrollWidth: document.documentElement.scrollWidth,
+                            title: title ? box(title) : null,
+                            switchBtn: switchBtn ? box(switchBtn) : null,
+                            continueBtn: continueBtn ? box(continueBtn) : null,
+                            titleText: title ? title.textContent.trim() : "",
+                          });
+                        }, 50);
+                      });
+                    })()
+                    """
+                )
+                assert isinstance(opened, dict)
+                assert opened["open"] is True
+                assert opened["titleText"] == "Quartz disclosure"
+                assert opened["scrollWidth"] <= opened["innerWidth"]
+                for key in ("title", "switchBtn", "continueBtn"):
+                    rect = opened[key]
+                    assert rect is not None, key
+                    assert rect["top"] >= 0, (key, height, rect)
+                    assert rect["left"] >= 0, (key, rect)
+                    assert rect["right"] <= opened["innerWidth"], (key, rect)
+                    assert rect["bottom"] <= opened["innerHeight"], (key, height, rect)
+                    assert rect["height"] > 0, (key, rect)
 
     asyncio.run(run())

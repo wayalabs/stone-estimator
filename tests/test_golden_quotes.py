@@ -165,15 +165,14 @@ CASES: list[dict[str, Any]] = [
         "terms": TermsKind.SIXTY_FORTY,
     },
     {
-        "id": "Q-1052",  # commercial OH, contractor, Corian spec -> Carrara-look quartz, 7 sq ft
+        "id": "Q-1052",  # commercial OH, contractor, Carrara-look quartz, 7 sq ft
         "request": dict(
             quote_date=date(2026, 11, 11),
             project_state="OH",
             customer_type="contractor",
             property_use="commercial",
-            material_category="other",
-            material_name="Corian Quartz Coarse Carrara",
-            specified_material="Corian Quartz Coarse Carrara",
+            material_category="quartz",
+            material_name="Carrara-look quartz",
             sq_ft_override=7,
             rate_cents_per_sq_ft=6200,
             addons={"onsite_sink_cutout_existing_top": 1},
@@ -255,12 +254,9 @@ def test_q1050_cost_plus_clears_profit_floor(t001_book: PriceBook, tax_table: Ta
     assert all(not b.shown_on_quote for b in quote.internal_breakdown)
 
 
-def test_q1052_corian_substitution_and_fixture_flag(
-    t001_book: PriceBook, tax_table: TaxTable
-) -> None:
+def test_q1052_quartz_fixture_flag(t001_book: PriceBook, tax_table: TaxTable) -> None:
     quote = price_quote(req(**CASES[6]["request"]), t001_book, tax_table)
     codes = {f.code for f in quote.flags}
-    assert "material_substituted" in codes
     assert "possible_business_fixture" in codes
     assert quote.material_name == "Carrara-look quartz"
 

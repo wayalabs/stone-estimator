@@ -175,6 +175,15 @@
     document.getElementById("detail-address").textContent = request.project_address || "";
     document.getElementById("detail-material").textContent =
       quote.material_name || request.material_name || "";
+    var disclosureWrap = document.getElementById("detail-disclosure-wrap");
+    var disclosure = document.getElementById("detail-disclosure");
+    var isQuartz = (request.material_category || "") === "quartz";
+    if (disclosureWrap && disclosure) {
+      disclosureWrap.hidden = !isQuartz;
+      disclosure.textContent = isQuartz
+        ? "Quartz Disclosure: the customer acknowledged that engineered quartz contains high crystalline silica and that its resin binders can scorch, discolor, or react with high heat and harsh chemicals. Natural stone such as granite, marble, soapstone, or quartzite is encouraged as an alternative."
+        : "";
+    }
     document.getElementById("detail-total").textContent = formatMoney(record.total_cents || 0);
     document.getElementById("detail-date").textContent = formatDate(record.created_at);
     var heading = document.getElementById("quote-heading");

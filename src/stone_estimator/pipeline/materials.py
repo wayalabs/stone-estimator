@@ -1,14 +1,26 @@
 """Material rules that apply before pricing.
 
-Default substitution rule: a Corian (solid surface) spec is quoted as a
-Carrara-look quartz equal, unless the job sets a per-job override.
+Natural stone and quartz are estimated. Corian and other solid-surface
+products are rejected on new estimates. Historical stored quotes are still
+readable from their frozen snapshots.
 """
+
+import re
 
 from pydantic import BaseModel
 
 from stone_estimator.pipeline.models import MaterialCategory
 
-CORIAN_SUBSTITUTE_NAME = "Carrara-look quartz"
+UNSUPPORTED_MATERIAL_MESSAGE = (
+    "This estimator prices natural stone and quartz only. "
+    "Corian and solid surface are not estimated."
+)
+
+_SOLID_SURFACE = re.compile(r"corian|solid[\s_-]*surface", re.IGNORECASE)
+
+
+class UnsupportedMaterialError(ValueError):
+    """The requested material is outside natural stone and quartz."""
 
 
 class ResolvedMaterial(BaseModel):
@@ -18,8 +30,16 @@ class ResolvedMaterial(BaseModel):
     note: str | None = None
 
 
-def is_corian_spec(specified_material: str | None) -> bool:
-    return bool(specified_material) and "corian" in specified_material.lower()
+def is_solid_surface_spec(*values: str | None) -> bool:
+    return any(bool(value) and _SOLID_SURFACE.search(value) for value in values)
+
+
+def reject_unsupported_material(
+    name: str | None = None,
+    specified_material: str | None = None,
+) -> None:
+    if is_solid_surface_spec(name, specified_material):
+        raise UnsupportedMaterialError(UNSUPPORTED_MATERIAL_MESSAGE)
 
 
 def resolve_material(
@@ -28,17 +48,11 @@ def resolve_material(
     specified_material: str | None = None,
     override: bool = False,
 ) -> ResolvedMaterial:
-    """Apply the Corian default rule.
+    """Return the material used for pricing.
 
-    - Corian spec, no override: quote Carrara-look quartz as an equal.
-    - Corian spec, override: keep the job's material as given.
-    - Anything else: unchanged.
+    ``override`` is kept so historical request payloads still parse. New
+    estimates never quote Corian or solid surface, with or without override.
     """
-    if is_corian_spec(specified_material) and not override:
-        return ResolvedMaterial(
-            category=MaterialCategory.QUARTZ,
-            name=CORIAN_SUBSTITUTE_NAME,
-            substituted=True,
-            note=f"Offered as an equal to the specified {specified_material}.",
-        )
+    del override
+    reject_unsupported_material(name, specified_material)
     return ResolvedMaterial(category=category, name=name, substituted=False)

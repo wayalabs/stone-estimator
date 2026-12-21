@@ -59,6 +59,7 @@ def _form(**overrides: object) -> dict[str, str]:
         "project_address": "100 Main St",
         "project_state": "OH",
         "installed_price": "55.00",
+        "quartz_disclosure_acknowledged": "true",
     }
     for key, value in overrides.items():
         if value is None:
@@ -186,9 +187,10 @@ def test_t001_book_price_loads(client: TestClient) -> None:
     _assert_no_leaks(page)
     marble = client.get("/estimate", params={"tenant_id": "t001", "material_category": "marble"})
     assert marble.status_code == 200
-    assert "No book price is on file for Marble" in marble.text
+    assert "Book price for Marble: $72.00–$160.00 per sq ft" in marble.text
+    assert "No book price is on file for Marble" not in marble.text
     assert 'name="installed_price"' in marble.text
-    assert 'value="60.00"' not in marble.text
+    assert 'value="72.00"' in marble.text
     _assert_no_leaks(marble.text)
 
 
@@ -318,6 +320,7 @@ def test_quote_without_database_is_friendly(
         "rate_cents_per_sq_ft": 5500,
         "customer_type": "homeowner",
         "customer_relationship": "repeat",
+        "quartz_disclosure_acknowledged": True,
     }
     try:
         client = TestClient(create_app())

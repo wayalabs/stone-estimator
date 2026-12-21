@@ -68,6 +68,7 @@ def _payload(tenant_id: str, **overrides: object) -> dict:
         "sq_ft_override": 40,
         "rate_cents_per_sq_ft": 5500,
         "addons": {"kitchen_sink_cutout": 1},
+        "quartz_disclosure_acknowledged": True,
     }
     body.update(overrides)
     return body

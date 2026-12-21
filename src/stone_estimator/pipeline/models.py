@@ -137,11 +137,17 @@ class QuoteRequest(BaseModel):
     material_category: MaterialCategory
     material_name: str
     specified_material: str | None = Field(
-        default=None, description="Material as written in the spec or drawings, e.g. 'Corian'"
+        default=None, description="Material as written in the spec or drawings"
     )
     material_override: bool = Field(
         default=False,
-        description="Per-job override: quote the specified material as written, skip substitution",
+        description="Kept so historical quote snapshots still parse; unused for new estimates",
+    )
+    quartz_disclosure_acknowledged: bool = Field(
+        default=False,
+        description=(
+            "True when the customer acknowledged the quartz silica, heat, and chemical disclosure"
+        ),
     )
     thickness: str = Field(pattern=r"^(2cm|3cm)$")
     stage: EstimateStage | None = Field(

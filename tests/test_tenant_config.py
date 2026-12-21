@@ -279,6 +279,7 @@ def _body(tenant: str, **extra: object) -> dict:
         "thickness": "3cm",
         "sq_ft_override": 40,
         "rate_cents_per_sq_ft": 5500,
+        "quartz_disclosure_acknowledged": True,
     }
     body.update(extra)
     return body

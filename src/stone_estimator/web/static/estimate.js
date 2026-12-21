@@ -369,6 +369,10 @@
     if (state) next.project_state = state;
     if (materialName) next.material_name = materialName;
     if (rate !== null) next.rate_cents_per_sq_ft = rate;
+    var acknowledged = document.getElementById("quartz_disclosure_acknowledged");
+    if (acknowledged && acknowledged.value === "true") {
+      next.quartz_disclosure_acknowledged = true;
+    }
     return next;
   }
 
@@ -703,9 +707,106 @@
     });
   }
 
+  function setupQuartzDisclosure() {
+    var material = document.getElementById("material_category");
+    var modal = document.getElementById("quartz-disclosure-modal");
+    var hidden = document.getElementById("quartz_disclosure_acknowledged");
+    var check = document.getElementById("quartz-disclosure-check");
+    var continueBtn = document.getElementById("quartz-continue");
+    var switchBtn = document.getElementById("quartz-switch-natural");
+    var form = document.getElementById("estimate-form");
+    var fallback = document.getElementById("quartz-disclosure-fallback");
+    if (!material || !modal || !hidden || !check || !continueBtn || !switchBtn) return;
+
+    if (fallback) {
+      fallback.querySelectorAll("input").forEach(function (input) {
+        input.disabled = true;
+      });
+    }
+
+    function acknowledged() {
+      return hidden.value === "true";
+    }
+
+    function setAcknowledged(value) {
+      hidden.value = value ? "true" : "";
+    }
+
+    function openModal() {
+      check.checked = acknowledged();
+      continueBtn.disabled = !check.checked;
+      if (typeof modal.showModal === "function") modal.showModal();
+      else modal.setAttribute("open", "open");
+      var card = modal.querySelector(".disclosure-modal-card");
+      var copy = document.getElementById("quartz-disclosure-copy");
+      if (card) card.scrollTop = 0;
+      if (copy) copy.scrollTop = 0;
+      var title = document.getElementById("quartz-disclosure-title");
+      if (title) title.focus();
+    }
+
+    function closeModal() {
+      if (typeof modal.close === "function") modal.close();
+      else modal.removeAttribute("open");
+    }
+
+    function maybePrompt() {
+      if (material.value === "quartz" && !acknowledged()) openModal();
+    }
+
+    check.addEventListener("change", function () {
+      continueBtn.disabled = !check.checked;
+    });
+    continueBtn.addEventListener("click", function () {
+      if (!check.checked) return;
+      setAcknowledged(true);
+      closeModal();
+    });
+    switchBtn.addEventListener("click", function () {
+      material.value = "granite";
+      setAcknowledged(false);
+      check.checked = false;
+      continueBtn.disabled = true;
+      material.dispatchEvent(new Event("change", { bubbles: true }));
+      closeModal();
+      material.focus();
+    });
+    modal.addEventListener("cancel", function (event) {
+      event.preventDefault();
+    });
+    material.addEventListener("change", function () {
+      if (material.value !== "quartz") {
+        setAcknowledged(false);
+        closeModal();
+        return;
+      }
+      maybePrompt();
+    });
+    if (form) {
+      form.addEventListener("submit", function (event) {
+        if (material.value === "quartz" && !acknowledged()) {
+          event.preventDefault();
+          openModal();
+        }
+      });
+    }
+    var root = document.querySelector("[data-estimate-root]");
+    if (root) {
+      root.addEventListener("click", function (event) {
+        var next = event.target.closest("[data-next-step]");
+        if (!next) return;
+        var step = next.closest("[data-step]");
+        if (step && step.getAttribute("data-step") === "1") {
+          window.setTimeout(maybePrompt, 0);
+        }
+      });
+    }
+  }
+
   setupPieces();
   setupBookPrice();
   setupTierChoice();
   setupWizard();
   setupQuotes();
+  setupQuartzDisclosure();
 })();

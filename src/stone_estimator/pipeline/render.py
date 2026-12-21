@@ -40,6 +40,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 
+from stone_estimator.pipeline.disclosure import quartz_disclosure_note
 from stone_estimator.pipeline.models import BrandProfile, BrandTerm, LineItem, Quote
 from stone_estimator.pipeline.pricebook import tenant_dir
 from stone_estimator.pipeline.pricing import piece_area_sq_ft, round_sq_ft
@@ -1128,6 +1129,10 @@ def render_quote_pdf(
     story.extend(_pricing_table(quote, faces, styles, primary))
     story.append(Spacer(1, 8))
     story.append(_payment_box(quote, brand, faces, styles, accent))
+    disclosure = quartz_disclosure_note(quote)
+    if disclosure:
+        story.append(Spacer(1, 8))
+        story.append(Paragraph(_xml(disclosure), styles["note"]))
     story.extend(_section_heading("Terms", styles, accent))
     story.extend(_terms_block(quote, brand, styles))
     if quote.valid_through:

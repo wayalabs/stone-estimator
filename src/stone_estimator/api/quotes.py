@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel, field_serializer
 
+from stone_estimator.api.estimate import new_estimate_violation
 from stone_estimator.config import Settings, get_settings
 from stone_estimator.db.deps import TenantContext, require_quote_auth
 from stone_estimator.db.models import QuoteRow
@@ -87,6 +88,9 @@ def create_quote(body: QuoteRequest, ctx: Auth, settings: SettingsDep) -> QuoteR
     """Price the same payload as ``POST /v1/estimate/check`` and store it as a draft."""
     if body.tenant_id != ctx.tenant_id:
         raise HTTPException(status_code=403, detail="tenant_id does not match the signed-in shop")
+    blocked = new_estimate_violation(body)
+    if blocked is not None:
+        raise HTTPException(status_code=422, detail=blocked)
     try:
         book = load_tenant_pricebook(settings, ctx.tenant_id, session=ctx.session)
     except PricingConfigError as exc:
