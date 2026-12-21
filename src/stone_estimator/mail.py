@@ -21,6 +21,8 @@ logger = logging.getLogger(__name__)
 RESEND_EMAILS_URL = "https://api.resend.com/emails"
 SEND_TIMEOUT_SECONDS = 5
 MAIL_UNAVAILABLE = "Password reset is not available right now."
+# Cloudflare rejects Python-urllib's default User-Agent with error 1010.
+HTTP_USER_AGENT = "inchquote-stone-estimator/1.0"
 
 
 class MailNotConfigured(Exception):
@@ -120,6 +122,7 @@ class ResendEmailSender:
                 "Authorization": f"Bearer {self._api_key}",
                 "Content-Type": "application/json",
                 "Accept": "application/json",
+                "User-Agent": HTTP_USER_AGENT,
             },
         )
         try:
