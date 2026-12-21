@@ -28,6 +28,7 @@ from stone_estimator.web.forms import (
     PLACEHOLDER_NAME,
     PLACEHOLDER_PROJECT,
     prepare_form,
+    resolve_estimate_tenant_id,
 )
 from stone_estimator.web.paths import SOURCE_STATIC, static_directory, templates_directory
 from stone_estimator.web.present import present_check
@@ -38,14 +39,6 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 _HTML_HEADERS = {
     "Cache-Control": "no-store",
-    "Content-Security-Policy": (
-        "default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; "
-        "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
-    ),
-    # same-origin keeps the URL off other sites and still lets Chrome send a
-    # real Origin on form POST. no-referrer makes that Origin the string "null".
-    "Referrer-Policy": "same-origin",
-    "X-Content-Type-Options": "nosniff",
 }
 
 
@@ -86,7 +79,7 @@ def _page(
     )
 
 
-def current_shop_user(request: Request):
+def current_shop_user(request: Request, settings: Settings | None = None):
     """The signed-in shop user, or None when the cookie is missing or stale."""
     try:
         claims = read_request_session(request)
@@ -94,10 +87,16 @@ def current_shop_user(request: Request):
         return None
     if claims is None:
         return None
+    cfg = settings or get_settings()
+    if cfg.demo_tenant_blocked(claims.tenant_id):
+        return None
     try:
-        return load_active_user(claims.user_id, claims.tenant_id)
+        user = load_active_user(claims.user_id, claims.tenant_id)
     except Exception:
         return None
+    if user is not None and cfg.demo_tenant_blocked(user.tenant_id):
+        return None
+    return user
 
 
 def _login_redirect(next_path: str) -> RedirectResponse:
@@ -147,7 +146,7 @@ def privacy(request: Request, settings: SettingsDep):
 @router.get("/login")
 def login_page(request: Request, settings: SettingsDep, next: str | None = None):
     nxt = safe_next_path(next)
-    user = current_shop_user(request)
+    user = current_shop_user(request, settings)
     if user is not None:
         return RedirectResponse(nxt, status_code=303)
     return _page(
@@ -166,8 +165,8 @@ def login_page(request: Request, settings: SettingsDep, next: str | None = None)
 @router.post("/login")
 async def login_submit(request: Request, settings: SettingsDep):
     form = await request.form()
-    email = str(form.get("email") or "")
-    password = str(form.get("password") or "")
+    email = str(form.get("email") or "")[:320]
+    password = str(form.get("password") or "")[:200]
     nxt = safe_next_path(str(form.get("next") or "") or None)
     try:
         enforce_same_origin(request)
@@ -205,7 +204,7 @@ async def login_submit(request: Request, settings: SettingsDep):
     except Exception as exc:
         raise_if_database_unavailable(exc)
         raise
-    if user is None:
+    if user is None or settings.demo_tenant_blocked(user.tenant_id):
         return _page(
             request,
             "login.html",
@@ -237,7 +236,7 @@ def logout(request: Request, settings: SettingsDep):
 
 @router.get("/quotes")
 def quotes_page(request: Request, settings: SettingsDep):
-    user = current_shop_user(request)
+    user = current_shop_user(request, settings)
     if user is None:
         return _login_redirect("/quotes")
     return _page(request, "quotes.html", {"app_name": settings.app_name, "shop_user": user})
@@ -245,7 +244,7 @@ def quotes_page(request: Request, settings: SettingsDep):
 
 @router.get("/quotes/{quote_id}")
 def quote_detail_page(quote_id: int, request: Request, settings: SettingsDep):
-    user = current_shop_user(request)
+    user = current_shop_user(request, settings)
     if user is None:
         return _login_redirect(f"/quotes/{quote_id}")
     return _page(
@@ -259,10 +258,25 @@ def quote_detail_page(quote_id: int, request: Request, settings: SettingsDep):
 async def estimate(request: Request, settings: SettingsDep):
     pricing = request.method == "POST"
     raw = await _raw_form(request)
-    user = current_shop_user(request)
-    if user is not None:
-        raw = dict(raw)
-        raw["tenant_id"] = user.tenant_id
+    user = current_shop_user(request, settings)
+    csrf_error = None
+    if pricing:
+        try:
+            enforce_same_origin(request)
+        except HTTPException as exc:
+            csrf_error = exc
+            pricing = False
+    requested = raw.get("tenant_id", "")
+    if isinstance(requested, list):
+        requested = requested[-1] if requested else ""
+    if not isinstance(requested, str):
+        requested = ""
+    raw = dict(raw)
+    raw["tenant_id"] = resolve_estimate_tenant_id(
+        requested.strip(),
+        settings,
+        session_tenant_id=user.tenant_id if user is not None else None,
+    )
     state = prepare_form(
         raw,
         settings,
@@ -271,6 +285,13 @@ async def estimate(request: Request, settings: SettingsDep):
     )
     result = None
     status_code = 200
+    if csrf_error is not None:
+        state.errors.append(
+            csrf_error.detail
+            if isinstance(csrf_error.detail, str)
+            else "That estimate could not be priced."
+        )
+        status_code = 403
     if pricing and state.request is not None and not state.errors:
         try:
             enforce_public_rate_limit(request, settings)
@@ -287,7 +308,7 @@ async def estimate(request: Request, settings: SettingsDep):
                 state.errors.extend(checked.errors or ["That estimate could not be priced."])
             else:
                 result = present_check(checked)
-    if pricing and state.errors and status_code != 429:
+    if pricing and state.errors and status_code not in {403, 429}:
         status_code = 422
     return _page(
         request,

@@ -9,7 +9,7 @@ from fastapi import Depends, HTTPException, Request
 from sqlalchemy.exc import ArgumentError, InterfaceError, OperationalError, ProgrammingError
 from sqlalchemy.orm import Session
 
-from stone_estimator.config import get_settings
+from stone_estimator.config import DEMO_TENANT_ID, get_settings
 from stone_estimator.db.session import (
     get_session_factory,
     open_tenant_session,
@@ -131,6 +131,10 @@ def require_shop_session(request: Request) -> Iterator[TenantContext]:
             user = find_active_user(session, claims.user_id, claims.tenant_id)
             if user is None:
                 raise HTTPException(status_code=401, detail="invalid API key")
+            if get_settings().demo_tenant_blocked(claims.tenant_id):
+                raise HTTPException(
+                    status_code=404, detail=f"no price book for tenant {DEMO_TENANT_ID!r}"
+                )
             yield TenantContext(
                 tenant_id=claims.tenant_id,
                 session=session,
@@ -174,6 +178,10 @@ def require_api_key(request: Request) -> Iterator[TenantContext]:
             key = find_active_key(session, token)
             if key is None:
                 raise HTTPException(status_code=401, detail="invalid API key")
+            if get_settings().demo_tenant_blocked(tenant_id):
+                raise HTTPException(
+                    status_code=404, detail=f"no price book for tenant {DEMO_TENANT_ID!r}"
+                )
             yield TenantContext(tenant_id=tenant_id, api_key_id=key.id, session=session)
     except HTTPException:
         raise

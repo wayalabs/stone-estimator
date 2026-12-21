@@ -182,6 +182,7 @@ def test_estimate_uses_database_catalogs_and_hides_costs(
             "customer_type": "homeowner",
             "customer_relationship": "repeat",
         },
+        headers={"Origin": "http://testserver"},
     )
     assert response.status_code == 200
     page = response.text
@@ -306,7 +307,7 @@ def test_forbidden_shop_name_never_reaches_the_estimate(
         "customer_type": "homeowner",
         "customer_relationship": "repeat",
     }
-    page = client.post("/estimate", data=body)
+    page = client.post("/estimate", data=body, headers={"Origin": "http://testserver"})
     checked = client.post(
         "/v1/estimate/check",
         json={

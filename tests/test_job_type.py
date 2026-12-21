@@ -172,19 +172,25 @@ def test_form_has_the_selector_and_keeps_the_choice() -> None:
     for value in ("flooring", "general_remodel", "house_modification"):
         assert f'<option value="{value}"' not in page
     assert '<option value="countertops" selected' in page
-    posted = _client().post("/estimate", data=_form(job_type="bathroom"))
+    posted = _client().post(
+        "/estimate", data=_form(job_type="bathroom"), headers={"Origin": "http://testserver"}
+    )
     assert posted.status_code == 200
     assert '<option value="bathroom" selected' in posted.text
     assert '"job_type": "bathroom"' in posted.text
 
 
 def test_form_rejects_an_unknown_job_type() -> None:
-    posted = _client().post("/estimate", data=_form(job_type="roof"))
+    posted = _client().post(
+        "/estimate", data=_form(job_type="roof"), headers={"Origin": "http://testserver"}
+    )
     assert posted.status_code == 422
     assert "Choose a job type." in posted.text
 
 
 def test_form_rejects_non_stone_job_types() -> None:
-    posted = _client().post("/estimate", data=_form(job_type="flooring"))
+    posted = _client().post(
+        "/estimate", data=_form(job_type="flooring"), headers={"Origin": "http://testserver"}
+    )
     assert posted.status_code == 422
     assert "Choose a job type." in posted.text

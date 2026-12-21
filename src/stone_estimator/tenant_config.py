@@ -93,6 +93,18 @@ def _read_database[T](
         return None
 
 
+def _reject_demo_pricebook(settings: Settings, tenant_id: str) -> None:
+    """Production never serves the bundled demo tenant, even if rows were imported."""
+    if settings.demo_tenant_blocked(tenant_id):
+        raise PricingConfigError(f"no price book for tenant {tenant_id!r}")
+
+
+def _reject_demo_brand(settings: Settings, tenant_id: str) -> None:
+    """Production never serves the bundled demo tenant, even if rows were imported."""
+    if settings.demo_tenant_blocked(tenant_id):
+        raise RenderError(f"no branding config for tenant {tenant_id!r}")
+
+
 def load_tenant_pricebook(
     settings: Settings, tenant_id: str, session: Session | None = None
 ) -> PriceBook:
@@ -101,6 +113,7 @@ def load_tenant_pricebook(
         validate_tenant_id(tenant_id)
     except ValueError as exc:
         raise PricingConfigError(f"invalid tenant id: {tenant_id!r}") from exc
+    _reject_demo_pricebook(settings, tenant_id)
     payload = _read_database(
         settings,
         tenant_id,
@@ -157,6 +170,7 @@ def tenant_brand(
         validate_tenant_id(tenant_id)
     except ValueError as exc:
         raise RenderError(f"invalid tenant id: {tenant_id!r}") from exc
+    _reject_demo_brand(settings, tenant_id)
     files = _read_database(
         settings,
         tenant_id,

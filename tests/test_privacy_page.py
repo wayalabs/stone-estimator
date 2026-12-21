@@ -1,5 +1,6 @@
 """The privacy page is public, names the operator, and matches what the app does."""
 
+import pytest
 from fastapi.testclient import TestClient
 
 from stone_estimator.config import Settings, get_settings
@@ -31,6 +32,29 @@ def test_contact_shows_only_when_configured() -> None:
     assert "mailto:" not in _client().get("/privacy").text
     configured = _client(privacy_contact="privacy@example.com").get("/privacy")
     assert 'href="mailto:privacy@example.com"' in configured.text
+    assert "privacy@example.com" in configured.text
+
+
+def test_privacy_contact_env_renders_cleanly(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("STONE_ESTIMATOR_PRIVACY_CONTACT", "privacy@example.com")
+    monkeypatch.setenv("STONE_ESTIMATOR_DATA_DIR", str(DATA_DIR))
+    get_settings.cache_clear()
+    try:
+        page = TestClient(create_app()).get("/privacy")
+    finally:
+        get_settings.cache_clear()
+    assert page.status_code == 200
+    assert 'href="mailto:privacy@example.com"' in page.text
+    assert "privacy@example.com" in page.text
+    assert "STONE_ESTIMATOR_SESSION_SECRET" not in page.text
+    assert "STONE_ESTIMATOR_DATABASE_URL" not in page.text
+    assert "sqlite:///" not in page.text
+
+
+def test_privacy_contact_html_is_escaped() -> None:
+    page = _client(privacy_contact='"><script>alert(1)</script>').get("/privacy").text
+    assert "<script>alert(1)</script>" not in page
+    assert "&lt;script&gt;" in page
 
 
 def test_privacy_page_sets_no_cookies_and_no_secrets() -> None:

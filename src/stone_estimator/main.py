@@ -11,6 +11,7 @@ from stone_estimator.api.quotes import router as quotes_router
 from stone_estimator.config import get_settings
 from stone_estimator.db.deps import get_db
 from stone_estimator.db.session import dispose_engine
+from stone_estimator.security import install_security
 from stone_estimator.web.routes import mount_web
 
 
@@ -39,6 +40,7 @@ def create_app() -> FastAPI:
     app.include_router(estimate_router)
     app.include_router(quotes_router)
     mount_web(app)
+    install_security(app)
     # TODO: intake route.
     return app
 

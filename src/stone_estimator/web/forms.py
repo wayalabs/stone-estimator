@@ -133,7 +133,8 @@ def list_price_books(settings: Settings) -> list[str]:
     tenant folder that has a price book file.
     """
     if settings.database_config_required:
-        return [settings.default_tenant_id]
+        tenant_id = settings.public_estimate_tenant_id()
+        return [tenant_id] if tenant_id else []
     root = settings.data_dir / "tenants"
     if not root.is_dir():
         return []
@@ -178,7 +179,7 @@ def _base_values(raw: Mapping[str, object], settings: Settings) -> dict[str, str
     if "backsplash_height_in" not in raw:
         splash = "0"
     return {
-        "tenant_id": _text(raw, "tenant_id") or settings.default_tenant_id,
+        "tenant_id": _text(raw, "tenant_id") or (settings.public_estimate_tenant_id() or ""),
         "area": _text(raw, "area") or "Kitchen",
         "backsplash_height_in": splash,
         "material_category": _text(raw, "material_category") or MaterialCategory.QUARTZ.value,
@@ -287,7 +288,31 @@ def _plain(amount: Decimal) -> str:
     return text
 
 
+def resolve_estimate_tenant_id(
+    requested: str,
+    settings: Settings,
+    *,
+    session_tenant_id: str | None = None,
+) -> str:
+    """Tenant whose price book ``/estimate`` may load.
+
+    A signed-in shop is bound to its session tenant. A signed-out caller in
+    production cannot pick a tenant from the query string or the form; only the
+    configured public default is used, and never the demo book.
+    """
+    if session_tenant_id:
+        if settings.demo_tenant_blocked(session_tenant_id):
+            return ""
+        return session_tenant_id
+    if settings.database_config_required:
+        return settings.public_estimate_tenant_id() or ""
+    return requested or settings.default_tenant_id
+
+
 def _load_book(tenant_id: str, settings: Settings, errors: list[str]) -> PriceBook | None:
+    if not tenant_id:
+        errors.append("No price book is on file for that id.")
+        return None
     try:
         validate_tenant_id(tenant_id)
     except ValueError:

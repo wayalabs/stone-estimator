@@ -28,26 +28,39 @@
 
 * { box-sizing: border-box; }
 
-html { scroll-behavior: smooth; }
+html {
+  scroll-behavior: smooth;
+  max-width: 100%;
+  overflow-x: clip;
+}
 
 body {
   margin: 0;
   min-height: 100vh;
   min-height: 100dvh;
+  max-width: 100%;
   overflow-x: clip;
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-h1, h2, h3, .wordmark, .price, .tier {
+h1, h2, h3, .wordmark, .price, .tier, .quote-card-title, legend {
   font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.15;
 }
 
-h1 { font-size: clamp(2.1rem, 8vw, 3.4rem); margin: 0.2rem 0 0.8rem; }
-h2 { font-size: 1.55rem; margin: 0 0 0.6rem; }
-h3 { font-size: 1.05rem; margin: 0.8rem 0 0.3rem; }
+h1, h2, h3, .title, .hero, .card, .quote-card, .quote-card-title, .wordmark,
+.price, .lede, legend, .button, .nav-link, p, li, dd, dt, label, .book-price,
+.size-note, .site-header, .header-row, .site-nav, .wrap, main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+h1 { font-size: clamp(1.65rem, 6.4vw, 3.4rem); margin: 0.2rem 0 0.8rem; }
+h2 { font-size: clamp(1.2rem, 4.2vw, 1.55rem); margin: 0 0 0.6rem; }
+h3 { font-size: clamp(1rem, 3.4vw, 1.15rem); margin: 0.8rem 0 0.3rem; }
 p { margin: 0.4rem 0 0.8rem; }
 
 a { color: var(--green); }
@@ -66,6 +79,7 @@ a { color: var(--green); }
 
 .wrap {
   width: min(100% - 32px, 68rem);
+  max-width: 100%;
   margin-inline: auto;
 }
 
@@ -115,13 +129,16 @@ a { color: var(--green); }
 .site-nav {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 14px;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .nav-link,
 .header-row .button {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   width: auto;
   white-space: nowrap;
 }
@@ -182,6 +199,8 @@ a { color: var(--green); }
   font: inherit;
   font-size: 1rem;
   cursor: pointer;
+  max-width: 100%;
+  text-align: center;
 }
 
 .button-small {
@@ -210,7 +229,7 @@ a { color: var(--green); }
   .nav-link:hover { text-decoration: underline; }
 }
 
-.hero { padding: 28px 0 12px; }
+.hero { padding: 28px 0 12px; max-width: 100%; }
 
 .eyebrow {
   margin: 0;
@@ -233,7 +252,7 @@ a { color: var(--green); }
 .samples {
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   padding: 8px 0 20px;
   margin: 0;
@@ -395,11 +414,12 @@ a { color: var(--green); }
   border-radius: 18px;
   padding: 16px;
   box-shadow: var(--shadow);
+  max-width: 100%;
 }
 
 .quote-card-title {
   font-family: "Iowan Old Style", Palatino, Georgia, serif;
-  font-size: 1.25rem;
+  font-size: clamp(1.05rem, 4vw, 1.25rem);
   margin: 0 0 4px;
 }
 
@@ -433,8 +453,9 @@ fieldset {
 
 legend {
   font-family: "Iowan Old Style", Palatino, Georgia, serif;
-  font-size: 1.2rem;
+  font-size: clamp(1.05rem, 3.6vw, 1.2rem);
   padding: 0 6px;
+  max-width: 100%;
 }
 
 label, .hint { display: block; }
@@ -468,7 +489,7 @@ input::placeholder { color: #6f665e; }
 
 .pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
 }
 
@@ -596,7 +617,7 @@ button.option.is-selected {
 .option-best { background: var(--best); border-color: var(--copper); }
 
 .tier { margin: 0; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.95rem; }
-.price { font-size: 2rem; margin: 4px 0; }
+.price { font-size: clamp(1.45rem, 6vw, 2rem); margin: 4px 0; }
 .color { font-size: 1.05rem; margin: 0; }
 .stale { color: var(--alert); }
 
@@ -610,7 +631,7 @@ button.option.is-selected {
   border-top: 1px solid rgba(28, 23, 20, 0.12);
 }
 
-.money-list li span:first-child { flex: 1; }
+.money-list li span:first-child { flex: 1; min-width: 0; }
 .money-list li span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .firm { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--line); }
@@ -644,6 +665,9 @@ h2:focus:not(:focus-visible) {
   }
   .wordmark span { display: none; }
   .site-nav { gap: 10px; }
+  .header-row { flex-wrap: wrap; }
+  .hero-actions .button { width: 100%; }
+  .button { white-space: normal; }
 }
 
 @media (min-width: 700px) {
