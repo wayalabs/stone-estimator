@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import urllib.error
 import urllib.request
 from email.message import Message
@@ -93,6 +94,8 @@ def test_password_reset_failure_log_omits_secrets(
         )
 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    # Alembic's fileConfig disables loggers that already exist.
+    logging.getLogger("stone_estimator.mail").disabled = False
     with caplog.at_level("ERROR"), pytest.raises(EmailDeliveryError):
         ResendEmailSender(_settings()).send_password_reset(to_email=RECIPIENT, reset_url=RESET_URL)
 

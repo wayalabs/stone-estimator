@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import logging
 import urllib.error
 import urllib.request
 from email.message import Message
@@ -90,6 +91,8 @@ def test_stripe_request_failure_log_omits_secrets(
 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
     monkeypatch.setattr("stone_estimator.stripe_api._request_override", None)
+    # Alembic's fileConfig disables loggers that already exist.
+    logging.getLogger("stone_estimator.stripe_api").disabled = False
     with caplog.at_level("ERROR"), pytest.raises(StripeRequestError):
         stripe_request(
             _settings(),
