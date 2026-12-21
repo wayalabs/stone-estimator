@@ -117,6 +117,9 @@ def test_estimator_page_renders(client: TestClient) -> None:
     assert 'value="50.00"' in page
     assert "Kitchen sink cutout" in page
     assert "$100.00" in page
+    assert "data-save-piece" in page
+    assert "data-edit-piece" in page
+    assert "data-piece-summary" in page
     assert 'type="password"' not in page
     assert "API key" not in page
     assert "Sign in" in page

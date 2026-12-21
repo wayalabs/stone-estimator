@@ -1,12 +1,79 @@
 """Titles and chrome stay inside the viewport on phone and desktop widths."""
 
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Iterator
 from pathlib import Path
 
-from tests.conftest import REPO_ROOT
+import pytest
+import websockets
+
+from tests.conftest import DATA_DIR, REPO_ROOT
 
 CSS = (REPO_ROOT / "src" / "stone_estimator" / "web" / "static" / "app.css").read_text(
     encoding="utf-8"
 )
+
+LAYOUT_WIDTHS = (360, 375, 390, 1280)
+LAYOUT_PATHS = ("/", "/estimate", "/login", "/quotes", "/quotes/1", "/privacy")
+LEGEND_INSET_PX = 8
+
+_MEASURE_JS = """
+(() => {
+  const visible = (el) => {
+    const style = getComputedStyle(el);
+    const rect = el.getBoundingClientRect();
+    return style.display !== "none"
+      && style.visibility !== "hidden"
+      && rect.width > 0
+      && rect.height > 0;
+  };
+  const legends = [];
+  for (const legend of document.querySelectorAll("legend")) {
+    if (!visible(legend)) continue;
+    const fieldset = legend.closest("fieldset");
+    const legendRect = legend.getBoundingClientRect();
+    const fieldsetRect = fieldset ? fieldset.getBoundingClientRect() : null;
+    legends.push({
+      text: (legend.textContent || "").trim(),
+      legend: {
+        top: legendRect.top,
+        left: legendRect.left,
+        right: legendRect.right,
+        bottom: legendRect.bottom,
+      },
+      fieldset: fieldsetRect && {
+        top: fieldsetRect.top,
+        left: fieldsetRect.left,
+        right: fieldsetRect.right,
+        bottom: fieldsetRect.bottom,
+      },
+    });
+  }
+  const header = document.querySelector(".site-header");
+  const progress = document.getElementById("wizard-progress");
+  const headerRect = header ? header.getBoundingClientRect() : null;
+  const progressRect = progress && visible(progress) ? progress.getBoundingClientRect() : null;
+  return {
+    path: location.pathname,
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+    legends,
+    headerBottom: headerRect ? headerRect.bottom : 0,
+    progressTop: progressRect ? progressRect.top : null,
+  };
+})()
+"""
 
 
 def test_css_keeps_titles_inside_the_frame() -> None:
@@ -20,6 +87,9 @@ def test_css_keeps_titles_inside_the_frame() -> None:
     assert "overflow-x: clip" in CSS
     assert ".hero" in CSS
     assert ".quote-card" in CSS
+    assert "float: left" in CSS
+    assert "legend + *" in CSS
+    assert "clear: both" in CSS
 
 
 def test_templates_do_not_use_fixed_wide_titles() -> None:
@@ -28,3 +98,298 @@ def test_templates_do_not_use_fixed_wide_titles() -> None:
         text = path.read_text(encoding="utf-8")
         assert "white-space: nowrap" not in text
         assert "width: 100vw" not in text
+        assert "<fieldset>" in text or path.name != "estimate.html"
+        if "<legend>" in text:
+            assert "<fieldset>" in text
+
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+def _chrome_binary() -> str:
+    candidates = [
+        os.environ.get("CHROME_PATH", ""),
+        "google-chrome",
+        "google-chrome-stable",
+        "chromium",
+        "chromium-browser",
+        "/usr/bin/google-chrome",
+        "/usr/bin/google-chrome-stable",
+    ]
+    for candidate in candidates:
+        if not candidate:
+            continue
+        path = shutil.which(candidate) if "/" not in candidate else candidate
+        if path and Path(path).exists():
+            return path
+    raise AssertionError("headless Chrome is required for layout tests")
+
+
+def _wait_http(url: str, timeout: float = 15.0) -> None:
+    deadline = time.time() + timeout
+    last_error = "not started"
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(url, timeout=1) as response:
+                if response.status < 500:
+                    return
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+            last_error = str(exc)
+        time.sleep(0.1)
+    raise AssertionError(f"{url} did not become ready: {last_error}")
+
+
+@pytest.fixture(scope="module")
+def live_app() -> Iterator[str]:
+    port = _free_port()
+    env = os.environ.copy()
+    env["STONE_ESTIMATOR_DATA_DIR"] = str(DATA_DIR)
+    env["STONE_ESTIMATOR_ENVIRONMENT"] = "development"
+    env["STONE_ESTIMATOR_DEFAULT_TENANT"] = "example"
+    proc = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "stone_estimator.main:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+        ],
+        cwd=REPO_ROOT,
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+    )
+    base = f"http://127.0.0.1:{port}"
+    try:
+        _wait_http(f"{base}/health")
+        yield base
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=5)
+
+
+class _ChromePage:
+    def __init__(self, websocket_url: str) -> None:
+        self._websocket_url = websocket_url
+        self._ws = None
+        self._next_id = 0
+
+    async def __aenter__(self) -> _ChromePage:
+        self._ws = await websockets.connect(self._websocket_url, max_size=20_000_000)
+        await self.call("Page.enable")
+        await self.call("Runtime.enable")
+        return self
+
+    async def __aexit__(self, *_exc: object) -> None:
+        if self._ws is not None:
+            await self._ws.close()
+
+    async def call(self, method: str, params: dict | None = None) -> dict:
+        assert self._ws is not None
+        self._next_id += 1
+        message_id = self._next_id
+        await self._ws.send(
+            json.dumps({"id": message_id, "method": method, "params": params or {}})
+        )
+        while True:
+            payload = json.loads(await self._ws.recv())
+            if payload.get("id") == message_id:
+                if "error" in payload:
+                    raise AssertionError(f"Chrome {method} failed: {payload['error']}")
+                return payload.get("result") or {}
+
+    async def set_width(self, width: int) -> None:
+        await self.call(
+            "Emulation.setDeviceMetricsOverride",
+            {
+                "width": width,
+                "height": 900,
+                "deviceScaleFactor": 1,
+                "mobile": width < 800,
+            },
+        )
+
+    async def set_page_script(self, enabled: bool) -> None:
+        await self.call("Emulation.setScriptExecutionDisabled", {"value": not enabled})
+
+    async def open(self, url: str) -> None:
+        await self.call("Page.navigate", {"url": url})
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            ready = await self.evaluate("document.readyState")
+            if ready == "complete":
+                return
+            await asyncio.sleep(0.05)
+        raise AssertionError(f"timed out loading {url}")
+
+    async def evaluate(self, expression: str) -> object:
+        result = await self.call(
+            "Runtime.evaluate",
+            {"expression": expression, "returnByValue": True, "awaitPromise": True},
+        )
+        inner = result.get("result") or {}
+        if inner.get("subtype") == "error":
+            raise AssertionError(inner.get("description") or "Chrome evaluation failed")
+        return inner.get("value")
+
+    async def measure(self) -> dict:
+        value = await self.evaluate(_MEASURE_JS)
+        assert isinstance(value, dict)
+        return value
+
+
+@pytest.fixture(scope="module")
+def chrome_debugger() -> Iterator[str]:
+    port = _free_port()
+    user_dir = Path("/tmp") / f"stone-estimator-chrome-{port}"
+    user_dir.mkdir(parents=True, exist_ok=True)
+    proc = subprocess.Popen(
+        [
+            _chrome_binary(),
+            "--headless=new",
+            "--disable-gpu",
+            "--no-sandbox",
+            "--disable-dev-shm-usage",
+            f"--remote-debugging-port={port}",
+            f"--user-data-dir={user_dir}",
+            "about:blank",
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        _wait_http(f"http://127.0.0.1:{port}/json/version")
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=5) as response:
+            pages = json.load(response)
+        websocket_url = pages[0]["webSocketDebuggerUrl"]
+        yield websocket_url
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=5)
+        shutil.rmtree(user_dir, ignore_errors=True)
+
+
+def _assert_layout(measurement: dict, width: int) -> None:
+    assert measurement["scrollWidth"] <= measurement["innerWidth"], (
+        f"{measurement['path']} at {width}px overflowed: "
+        f"scrollWidth={measurement['scrollWidth']} innerWidth={measurement['innerWidth']}"
+    )
+    for item in measurement["legends"]:
+        fieldset = item["fieldset"]
+        legend = item["legend"]
+        assert fieldset is not None, item["text"]
+        assert legend["top"] >= fieldset["top"] + LEGEND_INSET_PX, item
+        assert legend["left"] >= fieldset["left"] + LEGEND_INSET_PX, item
+        assert legend["right"] <= fieldset["right"] - LEGEND_INSET_PX, item
+        assert legend["bottom"] <= fieldset["bottom"] - LEGEND_INSET_PX, item
+    if measurement["path"] == "/estimate" and measurement["progressTop"] is not None:
+        assert measurement["progressTop"] >= measurement["headerBottom"] + 8, measurement
+
+
+def test_legends_sit_inside_fieldset_cards(live_app: str, chrome_debugger: str) -> None:
+    async def run() -> None:
+        async with _ChromePage(chrome_debugger) as page:
+            for width in LAYOUT_WIDTHS:
+                await page.set_width(width)
+                await page.set_page_script(True)
+                for path in LAYOUT_PATHS:
+                    await page.open(f"{live_app}{path}")
+                    _assert_layout(await page.measure(), width)
+
+                await page.set_page_script(False)
+                await page.open(f"{live_app}/estimate")
+                measurement = await page.measure()
+                texts = {item["text"] for item in measurement["legends"]}
+                assert texts == {
+                    "Pieces, in inches",
+                    "Material",
+                    "Job",
+                    "Edges, sinks, and extras",
+                    "Customer",
+                }
+                _assert_layout(measurement, width)
+
+                await page.set_page_script(True)
+                await page.open(f"{live_app}/estimate")
+                await page.evaluate(
+                    """
+                    (() => {
+                      const length = document.querySelector("[name=piece_length_in]");
+                      if (length) length.value = "120";
+                      const next = document.querySelector("[data-next-step]");
+                      if (next) next.click();
+                      return true;
+                    })()
+                    """
+                )
+                step_two = await page.measure()
+                assert {item["text"] for item in step_two["legends"]} == {
+                    "Material",
+                    "Job",
+                    "Edges, sinks, and extras",
+                }
+                _assert_layout(step_two, width)
+
+                await page.open(f"{live_app}/estimate")
+                collapsed = await page.evaluate(
+                    """
+                    (() => {
+                      const length = document.querySelector("[name=piece_length_in]");
+                      const depth = document.querySelector("[name=piece_depth_in]");
+                      if (length) length.value = "90";
+                      if (depth) depth.value = "36.5";
+                      length.dispatchEvent(new Event("input", { bubbles: true }));
+                      document.getElementById("add-piece").click();
+                      const rows = [...document.querySelectorAll("[data-piece]")];
+                      const summary = rows[0].querySelector("[data-piece-summary]");
+                      const editors = rows.map((row) => {
+                        const editor = row.querySelector("[data-piece-editor]");
+                        return editor && getComputedStyle(editor).display !== "none";
+                      });
+                      return {
+                        count: rows.length,
+                        collapsed: rows[0].classList.contains("is-collapsed"),
+                        summary: summary ? summary.textContent : "",
+                        editors,
+                        draftLength: rows[1]
+                          ? rows[1].querySelector("[name=piece_length_in]").value
+                          : null,
+                      };
+                    })()
+                    """
+                )
+                assert collapsed["count"] == 2
+                assert collapsed["collapsed"] is True
+                assert "90 × 36.5 in" in collapsed["summary"]
+                assert collapsed["editors"] == [False, True]
+                await page.evaluate(
+                    """
+                    (() => {
+                      document.querySelector("[data-next-step]").click();
+                      return true;
+                    })()
+                    """
+                )
+                continued = await page.measure()
+                assert {item["text"] for item in continued["legends"]} == {
+                    "Material",
+                    "Job",
+                    "Edges, sinks, and extras",
+                }
+                _assert_layout(continued, width)
+
+    asyncio.run(run())

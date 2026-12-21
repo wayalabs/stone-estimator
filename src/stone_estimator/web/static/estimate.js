@@ -54,6 +54,81 @@
       return list.querySelectorAll("[data-piece]");
     }
 
+    function pieceFields(row) {
+      return {
+        label: row.querySelector("[name=piece_label]"),
+        length: row.querySelector("[name=piece_length_in]"),
+        depth: row.querySelector("[name=piece_depth_in]"),
+      };
+    }
+
+    function pieceReady(row) {
+      var fields = pieceFields(row);
+      return isFinite(numberValue(fields.length)) && isFinite(numberValue(fields.depth));
+    }
+
+    function pieceBlank(row) {
+      var fields = pieceFields(row);
+      var label = fields.label ? String(fields.label.value || "").trim() : "";
+      var length = fields.length ? String(fields.length.value || "").trim() : "";
+      return !label && !length;
+    }
+
+    function pieceTitle(row, index) {
+      var fields = pieceFields(row);
+      var label = fields.label ? String(fields.label.value || "").trim() : "";
+      return label || "Piece " + (index + 1);
+    }
+
+    function summaryText(row, index) {
+      var fields = pieceFields(row);
+      var lengthIn = numberValue(fields.length);
+      var depthIn = numberValue(fields.depth);
+      var area = roundHalfUp(exactSqFt(lengthIn, depthIn));
+      return (
+        pieceTitle(row, index) +
+        " · " +
+        lengthIn +
+        " × " +
+        depthIn +
+        " in · " +
+        area +
+        " sq ft"
+      );
+    }
+
+    function setCollapsed(row, collapsed) {
+      row.classList.toggle("is-collapsed", collapsed);
+      var summary = row.querySelector("[data-piece-summary]");
+      if (summary && collapsed) {
+        var index = Array.prototype.indexOf.call(rows(), row);
+        summary.textContent = summaryText(row, index);
+      }
+    }
+
+    function collapseCompleted(except) {
+      rows().forEach(function (row) {
+        if (row !== except && pieceReady(row)) setCollapsed(row, true);
+      });
+    }
+
+    function expandOnly(row) {
+      rows().forEach(function (other) {
+        if (other === row) setCollapsed(other, false);
+        else if (pieceReady(other)) setCollapsed(other, true);
+      });
+      var length = pieceFields(row).length;
+      if (length) length.focus();
+    }
+
+    function enablePieceInputs() {
+      rows().forEach(function (row) {
+        row.querySelectorAll("input").forEach(function (input) {
+          input.disabled = false;
+        });
+      });
+    }
+
     function renderSize() {
       if (!note) return;
       var parts = [];
@@ -101,34 +176,113 @@
       note.textContent = roundHalfUp(total) + " sq ft. " + parts.join("; ") + ".";
     }
 
-    function bindRemove(row) {
-      var button = row.querySelector("[data-remove-piece]");
-      if (!button || button.dataset.bound === "1") return;
-      button.dataset.bound = "1";
-      button.addEventListener("click", function () {
-        if (rows().length === 1) {
-          row.querySelectorAll("input").forEach(function (input) {
-            input.value = input.name === "piece_depth_in" ? "25.5" : "";
-          });
-        } else {
-          row.remove();
-        }
-        renderSize();
+    function bindRow(row) {
+      if (!row || row.dataset.bound === "1") return;
+      row.dataset.bound = "1";
+      row.querySelectorAll("[data-remove-piece]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          if (rows().length === 1) {
+            row.querySelectorAll("input").forEach(function (input) {
+              input.disabled = false;
+              input.value = input.name === "piece_depth_in" ? "25.5" : "";
+            });
+            setCollapsed(row, false);
+          } else {
+            row.remove();
+            var remaining = rows();
+            var active = remaining[remaining.length - 1];
+            if (active && !pieceReady(active)) setCollapsed(active, false);
+            else collapseCompleted(null);
+          }
+          enablePieceInputs();
+          renderSize();
+        });
       });
+      var edit = row.querySelector("[data-edit-piece]");
+      if (edit) {
+        edit.addEventListener("click", function () {
+          expandOnly(row);
+        });
+      }
+      var save = row.querySelector("[data-save-piece]");
+      if (save) {
+        save.addEventListener("click", function () {
+          if (!pieceReady(row)) {
+            if (note) note.textContent = "Enter a length and depth in inches for this piece.";
+            return;
+          }
+          setCollapsed(row, true);
+          collapseCompleted(null);
+          enablePieceInputs();
+          renderSize();
+        });
+      }
     }
 
-    rows().forEach(bindRemove);
-    list.addEventListener("input", renderSize);
+    rows().forEach(function (row) {
+      bindRow(row);
+      if (pieceReady(row)) setCollapsed(row, true);
+    });
+    var open = null;
+    rows().forEach(function (row) {
+      if (!pieceReady(row)) open = row;
+    });
+    if (open) setCollapsed(open, false);
+    else if (rows().length) {
+      /* keep the last completed piece collapsed; Add a piece opens the next draft */
+    }
+    list.addEventListener("input", function () {
+      renderSize();
+    });
     if (splash) splash.addEventListener("input", renderSize);
     if (add && template && template.content) {
       add.addEventListener("click", function () {
+        var current = null;
+        rows().forEach(function (row) {
+          if (!row.classList.contains("is-collapsed")) current = row;
+        });
+        if (current && !pieceReady(current)) {
+          if (note) {
+            note.textContent = "Finish this piece with a length and depth in inches.";
+          }
+          expandOnly(current);
+          return;
+        }
+        if (current && pieceReady(current)) setCollapsed(current, true);
+        collapseCompleted(null);
         list.appendChild(template.content.cloneNode(true));
-        bindRemove(list.lastElementChild);
+        bindRow(list.lastElementChild);
+        setCollapsed(list.lastElementChild, false);
         var length = list.lastElementChild.querySelector("[name=piece_length_in]");
         if (length) length.focus();
+        enablePieceInputs();
         renderSize();
       });
     }
+    var form = document.getElementById("estimate-form");
+    if (form) {
+      form.addEventListener("submit", function () {
+        rows().forEach(function (row) {
+          row.querySelectorAll("input").forEach(function (input) {
+            input.disabled = false;
+          });
+        });
+        var kept = 0;
+        rows().forEach(function (row) {
+          if (pieceReady(row)) kept += 1;
+        });
+        if (kept) {
+          rows().forEach(function (row) {
+            if (pieceBlank(row)) {
+              row.querySelectorAll("input").forEach(function (input) {
+                input.disabled = true;
+              });
+            }
+          });
+        }
+      });
+    }
+    enablePieceInputs();
     renderSize();
   }
 
@@ -325,17 +479,30 @@
         item.classList.toggle("is-current", n === step);
         item.classList.toggle("is-done", n < step);
       });
-      window.scrollTo(0, 0);
+      var progressBar = document.getElementById("wizard-progress");
+      if (progressBar) progressBar.scrollIntoView({ block: "start" });
+      else window.scrollTo(0, 0);
     }
 
     function piecesReady() {
-      var rows = document.querySelectorAll("#piece-list [data-piece]");
-      for (var i = 0; i < rows.length; i += 1) {
-        var lengthIn = numberValue(rows[i].querySelector("[name=piece_length_in]"));
-        var depthIn = numberValue(rows[i].querySelector("[name=piece_depth_in]"));
-        if (isFinite(lengthIn) && isFinite(depthIn)) return true;
+      var pieceRows = document.querySelectorAll("#piece-list [data-piece]");
+      var ready = false;
+      for (var i = 0; i < pieceRows.length; i += 1) {
+        var labelNode = pieceRows[i].querySelector("[name=piece_label]");
+        var lengthNode = pieceRows[i].querySelector("[name=piece_length_in]");
+        var depthNode = pieceRows[i].querySelector("[name=piece_depth_in]");
+        var label = labelNode ? String(labelNode.value || "").trim() : "";
+        var lengthRaw = lengthNode ? String(lengthNode.value || "").trim() : "";
+        var lengthIn = numberValue(lengthNode);
+        var depthIn = numberValue(depthNode);
+        if (isFinite(lengthIn) && isFinite(depthIn)) {
+          ready = true;
+          continue;
+        }
+        if (!label && !lengthRaw) continue;
+        return false;
       }
-      return false;
+      return ready;
     }
 
     root.addEventListener("click", function (event) {

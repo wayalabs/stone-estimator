@@ -101,6 +101,10 @@ def _client() -> TestClient:
     return TestClient(create_app())
 
 
+def _https_client() -> TestClient:
+    return TestClient(create_app(), base_url="https://testserver")
+
+
 def _login(client: TestClient, email: str) -> None:
     response = client.post(
         "/login",
@@ -157,14 +161,18 @@ def test_signed_out_production_cannot_load_another_tenants_book(
 ) -> None:
     _production(monkeypatch, default_tenant=TENANT_A)
     client = _client()
-    home = client.get("/estimate")
-    assert home.status_code == 200
-    assert A_BAND in home.text
-    peeked = client.get("/estimate", params={"tenant_id": TENANT_B})
-    assert peeked.status_code == 200
-    assert A_BAND in peeked.text
-    assert B_BAND not in peeked.text
-    assert f'name="tenant_id" value="{TENANT_A}"' in peeked.text
+    landing = client.get("/")
+    assert landing.status_code == 200
+    assert "Sign in to estimate" in landing.text
+    assert 'href="/login?next=/estimate"' in landing.text
+    assert A_BAND not in landing.text
+    assert B_BAND not in landing.text
+    home = client.get("/estimate", follow_redirects=False)
+    assert home.status_code == 303
+    assert home.headers["location"] == "/login?next=/estimate"
+    peeked = client.get("/estimate", params={"tenant_id": TENANT_B}, follow_redirects=False)
+    assert peeked.status_code == 303
+    assert peeked.headers["location"] == "/login?next=/estimate"
     posted = client.post(
         "/estimate",
         data={
@@ -176,9 +184,14 @@ def test_signed_out_production_cannot_load_another_tenants_book(
             "installed_price": "70.00",
         },
         headers=ORIGIN,
+        follow_redirects=False,
     )
+    assert posted.status_code == 303
+    assert posted.headers["location"] == "/login?next=/estimate"
+    assert A_BAND not in posted.text
     assert B_BAND not in posted.text
-    assert A_BAND in posted.text
+    assert "$290" not in posted.text
+    assert "$120" not in posted.text
 
 
 def test_production_default_example_does_not_leak_or_crash(
@@ -186,12 +199,12 @@ def test_production_default_example_does_not_leak_or_crash(
 ) -> None:
     _production(monkeypatch, default_tenant=DEMO_TENANT_ID)
     client = _client()
-    page = client.get("/estimate", params={"tenant_id": TENANT_B})
-    assert page.status_code == 200
+    page = client.get("/estimate", params={"tenant_id": TENANT_B}, follow_redirects=False)
+    assert page.status_code == 303
+    assert page.headers["location"] == "/login?next=/estimate"
     assert EXAMPLE_BAND not in page.text
     assert B_BAND not in page.text
     assert A_BAND not in page.text
-    assert "No price book is on file for that id." in page.text
     login = client.get("/login")
     assert login.status_code == 200
     assert "Sign in" in login.text
@@ -238,6 +251,19 @@ def test_example_tenant_is_rejected_in_production_loaders_and_api(
         follow_redirects=False,
     )
     assert signed.status_code == 401
-    estimate = client.get("/estimate", params={"tenant_id": DEMO_TENANT_ID})
+    estimate = client.get("/estimate", params={"tenant_id": DEMO_TENANT_ID}, follow_redirects=False)
+    assert estimate.status_code == 303
+    assert estimate.headers["location"] == "/login?next=/estimate"
     assert EXAMPLE_BAND not in estimate.text
-    assert A_BAND in estimate.text
+    signed = _https_client()
+    login = signed.post(
+        "/login",
+        data={"email": "owner-a@example.com", "password": PASSWORD, "next": "/estimate"},
+        headers={"Origin": "https://testserver"},
+        follow_redirects=False,
+    )
+    assert login.status_code == 303
+    signed_in = signed.get("/estimate", params={"tenant_id": DEMO_TENANT_ID})
+    assert signed_in.status_code == 200
+    assert EXAMPLE_BAND not in signed_in.text
+    assert A_BAND in signed_in.text

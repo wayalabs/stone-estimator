@@ -34,18 +34,30 @@
           <div id="piece-list">
             {% for piece in pieces %}
             <div class="piece" data-piece>
-              <label>Name <span class="optional">optional</span>
-                <input name="piece_label" autocomplete="off" value="{{ piece.label }}" maxlength="200" placeholder="Island">
-              </label>
-              <div class="pair">
-                <label>Length (in)
-                  <input name="piece_length_in" inputmode="decimal" autocomplete="off" value="{{ piece.length_in }}" placeholder="120">
-                </label>
-                <label>Depth (in)
-                  <input name="piece_depth_in" inputmode="decimal" autocomplete="off" value="{{ piece.depth_in }}" placeholder="25.5">
-                </label>
+              <div class="piece-summary">
+                <p class="piece-summary-text" data-piece-summary></p>
+                <div class="piece-actions">
+                  <button class="button button-small" type="button" data-edit-piece>Edit</button>
+                  <button class="button button-small button-quiet" type="button" data-remove-piece>Remove</button>
+                </div>
               </div>
-              <button class="button button-quiet remove-piece" type="button" data-remove-piece>Remove piece</button>
+              <div class="piece-editor" data-piece-editor>
+                <label>Name <span class="optional">optional</span>
+                  <input name="piece_label" autocomplete="off" value="{{ piece.label }}" maxlength="200" placeholder="Island">
+                </label>
+                <div class="pair">
+                  <label>Length (in)
+                    <input name="piece_length_in" inputmode="decimal" autocomplete="off" value="{{ piece.length_in }}" placeholder="120">
+                  </label>
+                  <label>Depth (in)
+                    <input name="piece_depth_in" inputmode="decimal" autocomplete="off" value="{{ piece.depth_in }}" placeholder="25.5">
+                  </label>
+                </div>
+                <div class="piece-actions">
+                  <button class="button button-small" type="button" data-save-piece>Done</button>
+                  <button class="button button-small button-quiet remove-piece" type="button" data-remove-piece>Remove</button>
+                </div>
+              </div>
             </div>
             {% endfor %}
           </div>
@@ -271,18 +283,30 @@
 
     <template id="piece-template">
       <div class="piece" data-piece>
-        <label>Name <span class="optional">optional</span>
-          <input name="piece_label" autocomplete="off" value="" maxlength="200" placeholder="Island">
-        </label>
-        <div class="pair">
-          <label>Length (in)
-            <input name="piece_length_in" inputmode="decimal" autocomplete="off" value="" placeholder="120">
-          </label>
-          <label>Depth (in)
-            <input name="piece_depth_in" inputmode="decimal" autocomplete="off" value="25.5" placeholder="25.5">
-          </label>
+        <div class="piece-summary">
+          <p class="piece-summary-text" data-piece-summary></p>
+          <div class="piece-actions">
+            <button class="button button-small" type="button" data-edit-piece>Edit</button>
+            <button class="button button-small button-quiet" type="button" data-remove-piece>Remove</button>
+          </div>
         </div>
-        <button class="button button-quiet remove-piece" type="button" data-remove-piece>Remove piece</button>
+        <div class="piece-editor" data-piece-editor>
+          <label>Name <span class="optional">optional</span>
+            <input name="piece_label" autocomplete="off" value="" maxlength="200" placeholder="Island">
+          </label>
+          <div class="pair">
+            <label>Length (in)
+              <input name="piece_length_in" inputmode="decimal" autocomplete="off" value="" placeholder="120">
+            </label>
+            <label>Depth (in)
+              <input name="piece_depth_in" inputmode="decimal" autocomplete="off" value="25.5" placeholder="25.5">
+            </label>
+          </div>
+          <div class="piece-actions">
+            <button class="button button-small" type="button" data-save-piece>Done</button>
+            <button class="button button-small button-quiet remove-piece" type="button" data-remove-piece>Remove</button>
+          </div>
+        </div>
       </div>
     </template>
 

@@ -193,6 +193,36 @@ def test_login_sets_cookie_and_scopes_quotes(shop) -> None:
     assert "API key" not in estimate.text
 
 
+def test_production_estimate_requires_shop_sign_in(shop, monkeypatch: pytest.MonkeyPatch) -> None:
+    client, _keys = shop
+    monkeypatch.setenv("STONE_ESTIMATOR_ENVIRONMENT", "production")
+    monkeypatch.setenv("STONE_ESTIMATOR_SESSION_SECRET", "shop-login-production-secret")
+    get_settings.cache_clear()
+    denied = client.get("/estimate", follow_redirects=False)
+    assert denied.status_code == 303
+    assert denied.headers["location"] == "/login?next=/estimate"
+    posted = client.post(
+        "/estimate",
+        data={"piece_length_in": "96", "piece_depth_in": "25.5"},
+        headers=ORIGIN,
+        follow_redirects=False,
+    )
+    assert posted.status_code == 303
+    assert posted.headers["location"] == "/login?next=/estimate"
+    https = TestClient(client.app, base_url="https://testserver")
+    logged_in = https.post(
+        "/login",
+        data={"email": "owner@example.com", "password": PASSWORD, "next": "/estimate"},
+        headers={"Origin": "https://testserver"},
+        follow_redirects=False,
+    )
+    assert logged_in.status_code == 303
+    allowed = https.get("/estimate")
+    assert allowed.status_code == 200
+    assert "Pieces and size" in allowed.text
+    assert 'name="tenant_id" value="tenant-a"' in allowed.text
+
+
 def test_cookie_write_requires_same_origin(shop) -> None:
     client, _keys = shop
     assert _login(client).status_code == 303
