@@ -12,6 +12,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from stone_estimator.sql_ident import require_ident
 
 _TENANT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+# Bundled demo book. Local development and tests may use it. Production and Vercel may not.
+DEMO_TENANT_ID = "example"
 
 
 class Settings(BaseSettings):
@@ -76,6 +78,24 @@ class Settings(BaseSettings):
         database rows reads its files.
         """
         return self.environment == "production" or bool(os.environ.get("VERCEL"))
+
+    def demo_tenant_blocked(self, tenant_id: str) -> bool:
+        """True when this tenant is the demo book and hosted config is required."""
+        return self.database_config_required and tenant_id == DEMO_TENANT_ID
+
+    def public_estimate_tenant_id(self) -> str | None:
+        """Tenant a signed-out estimate may load.
+
+        Local development keeps ``default_tenant_id``, including the demo book.
+        Production uses that default only when it names a real shop. A missing
+        default, or a default of ``example``, yields None so the form cannot
+        fall through to the demo book or to a caller-supplied tenant id.
+        """
+        if not self.database_config_required:
+            return self.default_tenant_id
+        if self.demo_tenant_blocked(self.default_tenant_id):
+            return None
+        return self.default_tenant_id
 
     @field_validator(
         "migration_database_url",

@@ -11,6 +11,8 @@ from stone_estimator.db.session import dispose_engine
 from stone_estimator.main import create_app
 from tests.conftest import DATA_DIR
 
+ORIGIN = {"Origin": "http://testserver"}
+
 LEAKS = (
     "internal_breakdown",
     "representative_price",
@@ -131,7 +133,9 @@ def test_estimator_page_renders(client: TestClient) -> None:
 
 
 def test_check_flow_renders_customer_prices(client: TestClient) -> None:
-    response = client.post("/estimate", data=_form(**{"addon_kitchen_sink_cutout": "1"}))
+    response = client.post(
+        "/estimate", data=_form(**{"addon_kitchen_sink_cutout": "1"}), headers=ORIGIN
+    )
     assert response.status_code == 200
     page = response.text
     assert "subject to change" in page.lower()
@@ -157,6 +161,7 @@ def test_inches_round_up_and_needs_review(client: TestClient) -> None:
             piece_depth_in="25.5",
             project_state="KY",
         ),
+        headers=ORIGIN,
     )
     assert response.status_code == 200
     page = response.text
@@ -188,6 +193,7 @@ def test_missing_size_is_a_form_error(client: TestClient) -> None:
     response = client.post(
         "/estimate",
         data=_form(piece_length_in=None, piece_depth_in=None),
+        headers=ORIGIN,
     )
     assert response.status_code == 422
     assert "inches" in response.text.lower()
@@ -217,6 +223,7 @@ def test_catalog_budget_options_hide_supplier_costs(tmp_path: Path) -> None:
             installed_price=None,
             customer_relationship="repeat",
         ),
+        headers=ORIGIN,
     )
     assert response.status_code == 200
     page = response.text

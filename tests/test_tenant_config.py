@@ -256,7 +256,7 @@ def test_database_errors_surface_in_production_only(
         dev = Settings(environment="development", data_dir=data)
         assert load_tenant_pricebook(dev, "example").tenant_id == "example"
         with pytest.raises(Exception, match="unable to open database file"):
-            load_tenant_pricebook(Settings(environment="production", data_dir=data), "example")
+            load_tenant_pricebook(Settings(environment="production", data_dir=data), "tenant-a")
     finally:
         dispose_engine()
         get_settings.cache_clear()

@@ -77,6 +77,7 @@ def test_tier_choice_rewrites_the_save_payload(catalog_client) -> None:
             material_name="Example",
             installed_price="55.00",
         ),
+        headers={"Origin": "http://testserver"},
     )
     assert page.status_code == 200
     html = page.text
@@ -103,6 +104,7 @@ def test_saving_the_selected_tier_rate_matches_that_option(catalog_client) -> No
             material_name="Example",
             installed_price="55.00",
         ),
+        headers={"Origin": "http://testserver"},
     )
     html = page.text
     payload = json.loads(_REQUEST.search(html).group(1))

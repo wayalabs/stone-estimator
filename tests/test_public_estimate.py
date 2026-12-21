@@ -132,6 +132,9 @@ def test_keyed_requests_are_not_rate_limited(world: World) -> None:  # noqa: F81
 
 def test_web_form_is_rate_limited() -> None:
     client = _client(public_estimate_rate_limit=2)
-    codes = [client.post("/estimate", data=_form()).status_code for _ in range(3)]
+    codes = [
+        client.post("/estimate", data=_form(), headers={"Origin": "http://testserver"}).status_code
+        for _ in range(3)
+    ]
     assert codes[:2] == [200, 200]
     assert codes[2] == 429
