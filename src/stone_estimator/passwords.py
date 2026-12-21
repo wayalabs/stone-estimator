@@ -21,6 +21,7 @@ SCRYPT_P = 1
 SCRYPT_DKLEN = 32
 SALT_BYTES = 16
 MIN_PASSWORD_LENGTH = 8
+MIN_SIGNUP_PASSWORD_LENGTH = 10
 MIN_RESET_PASSWORD_LENGTH = 12
 MAX_PASSWORD_LENGTH = 200
 
@@ -43,6 +44,16 @@ def validate_password(password: str) -> str:
     if len(password) > MAX_PASSWORD_LENGTH:
         raise ValueError(f"password must be at most {MAX_PASSWORD_LENGTH} characters")
     return password
+
+
+def validate_signup_password(password: str, confirmation: str) -> str:
+    """Password rules for a new shop: at least 10 characters, and the confirmation matches."""
+    secret = validate_password(password)
+    if len(secret) < MIN_SIGNUP_PASSWORD_LENGTH:
+        raise ValueError(f"password must be at least {MIN_SIGNUP_PASSWORD_LENGTH} characters")
+    if secret != confirmation:
+        raise ValueError("passwords do not match")
+    return secret
 
 
 def validate_reset_password(password: str, confirmation: str) -> str:

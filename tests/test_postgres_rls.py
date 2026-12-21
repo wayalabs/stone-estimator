@@ -207,7 +207,8 @@ def seed(pg: Postgres) -> Iterator[Seed]:
     with pg.admin.begin() as conn:
         conn.execute(
             text(
-                "TRUNCATE password_reset_tokens, shop_users, api_keys, quotes, customers, "
+                "TRUNCATE stripe_webhook_events, tenant_billing, password_reset_tokens, "
+                "shop_users, api_keys, quotes, customers, "
                 "tenant_pricebooks, tenant_brand_files, tenants RESTART IDENTITY CASCADE"
             )
         )
@@ -532,6 +533,7 @@ def test_force_rls_applies_to_non_superuser_owner(pg: Postgres, seed: Seed) -> N
         "quotes",
         "shop_users",
         "supplier_catalogs",
+        "tenant_billing",
         "tenant_brand_files",
         "tenant_pricebooks",
         "tenants",
@@ -790,6 +792,7 @@ def test_alembic_downgrade_removes_policies_and_upgrade_restores_them(pg: Postgr
         "quotes",
         "shop_users",
         "supplier_catalogs",
+        "tenant_billing",
         "tenant_brand_files",
         "tenant_pricebooks",
         "tenants",
@@ -805,6 +808,8 @@ def test_alembic_downgrade_removes_policies_and_upgrade_restores_them(pg: Postgr
         assert "tenant_brand_files" not in tables
         assert "shop_users" not in tables
         assert "password_reset_tokens" not in tables
+        assert "tenant_billing" not in tables
+        assert "stripe_webhook_events" not in tables
         command.downgrade(pg.alembic, "base")
         assert set(inspect(pg.admin).get_table_names()) <= {"alembic_version"}
     finally:
@@ -816,8 +821,53 @@ def test_alembic_downgrade_removes_policies_and_upgrade_restores_them(pg: Postgr
         "quotes",
         "shop_users",
         "supplier_catalogs",
+        "tenant_billing",
         "tenant_brand_files",
         "tenant_pricebooks",
         "tenants",
     }
     assert set(tenant_scoped_table_names()) <= policies(pg.admin)
+
+
+def test_tenant_billing_follows_rls_and_stripe_lookup(pg: Postgres, seed: Seed) -> None:
+    del seed
+    with pg.admin.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO tenant_billing (
+                    tenant_id, plan_status, quote_credits, stripe_customer_id,
+                    stripe_subscription_id, created_at, updated_at
+                ) VALUES
+                    ('tenant-a', 'free', 0, 'cus_a', 'sub_a', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+                    ('tenant-b', 'pro', 0, 'cus_b', 'sub_b', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                """
+            )
+        )
+    with pg.app.connect() as conn:
+        rows = conn.execute(text("SELECT tenant_id FROM tenant_billing")).all()
+        assert rows == []
+        conn.execute(text("SELECT set_config('app.tenant_id', 'tenant-a', true)"))
+        visible = conn.execute(text("SELECT tenant_id FROM tenant_billing")).scalars().all()
+        assert visible == ["tenant-a"]
+        conn.execute(
+            text("UPDATE tenant_billing SET quote_credits = 3 WHERE tenant_id = 'tenant-b'")
+        )
+        credits_b = conn.execute(
+            text("SELECT quote_credits FROM tenant_billing WHERE tenant_id = 'tenant-b'")
+        ).scalar()
+        assert credits_b is None
+    with pg.app.connect() as conn:
+        conn.execute(text("SELECT set_config('app.stripe_customer_id', 'cus_b', true)"))
+        found = conn.execute(text("SELECT tenant_id, plan_status FROM tenant_billing")).all()
+        assert found == [("tenant-b", "pro")]
+        conn.execute(
+            text(
+                "UPDATE tenant_billing SET plan_status = 'past_due' "
+                "WHERE stripe_customer_id = 'cus_b'"
+            )
+        )
+        status = conn.execute(
+            text("SELECT plan_status FROM tenant_billing WHERE stripe_customer_id = 'cus_b'")
+        ).scalar_one()
+        assert status == "past_due"

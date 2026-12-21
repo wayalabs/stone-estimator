@@ -636,6 +636,10 @@
         goToLogin();
         return null;
       }
+      if (response.status === 402) {
+        window.location.href = "/billing?needed=1";
+        return null;
+      }
       if (!response.ok) {
         say(await readDetail(response), true);
         return null;

@@ -72,6 +72,11 @@ class Settings(BaseSettings):
     email_from: str | None = None
     # Public origin used in reset links. Empty falls back to the validated request origin.
     public_base_url: str | None = None
+    # Stripe billing. All optional in local development and tests. Never commit values.
+    stripe_secret_key: str | None = None
+    stripe_webhook_secret: str | None = None
+    stripe_pro_price_id: str | None = None
+    stripe_pass_price_id: str | None = None
     # TODO: LLM provider settings and storage bucket once those layers exist.
 
     @property
@@ -112,6 +117,10 @@ class Settings(BaseSettings):
         "resend_api_key",
         "email_from",
         "public_base_url",
+        "stripe_secret_key",
+        "stripe_webhook_secret",
+        "stripe_pro_price_id",
+        "stripe_pass_price_id",
         mode="before",
     )
     @classmethod
