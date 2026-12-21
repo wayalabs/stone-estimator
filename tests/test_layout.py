@@ -498,3 +498,249 @@ def test_quartz_disclosure_modal_fits_phone_viewports(live_app: str, chrome_debu
                     assert rect["height"] > 0, (key, rect)
 
     asyncio.run(run())
+
+
+def _assert_box_in_view(box: dict | None, measurement: dict, name: str) -> None:
+    assert box is not None, name
+    assert box["width"] > 0 and box["height"] > 0, (name, box)
+    assert box["top"] >= -1, (name, box)
+    assert box["left"] >= -1, (name, box)
+    assert box["right"] <= measurement["innerWidth"] + 1, (name, box)
+    assert box["bottom"] <= measurement["innerHeight"] + 1, (name, box)
+
+
+_WELCOME_FIT_JS = """
+(async () => {
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  const box = (el) => {
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    return {
+      top: rect.top,
+      left: rect.left,
+      right: rect.right,
+      bottom: rect.bottom,
+      width: rect.width,
+      height: rect.height,
+    };
+  };
+  const active = document.querySelector(".welcome-dot.is-active");
+  const idle = document.querySelector(".welcome-dot:not(.is-active)");
+  const before = (el) => (el ? getComputedStyle(el, "::before") : null);
+  const signup = document.querySelector('.welcome-dock a[href="/signup"]');
+  const login = document.querySelector('.welcome-dock a[href="/login"]');
+  const lockup = document.querySelector(".wordmark .lockup");
+  return {
+    innerWidth: window.innerWidth,
+    innerHeight: window.innerHeight,
+    scrollWidth: document.documentElement.scrollWidth,
+    scrollHeight: document.documentElement.scrollHeight,
+    js: document.documentElement.classList.contains("js"),
+    slides: document.querySelectorAll("[data-deck-slide]").length,
+    index: document.querySelector("[data-welcome]").dataset.deckIndex || "",
+    activeWidth: before(active) ? parseFloat(before(active).width) : 0,
+    idleWidth: before(idle) ? parseFloat(before(idle).width) : 0,
+    activeColor: before(active) ? before(active).backgroundColor : "",
+    track: box(document.querySelector("[data-deck-track]")),
+    art: box(document.querySelector(".welcome-art")),
+    heading: box(document.querySelector(".welcome-slide h1")),
+    dots: box(document.querySelector(".welcome-dots")),
+    prev: box(document.querySelector("[data-deck-prev]")),
+    next: box(document.querySelector("[data-deck-next]")),
+    signup: box(signup),
+    login: box(login),
+    lockup: box(lockup),
+    toggle: box(document.querySelector("[data-nav-toggle]")),
+    privacy: box(document.querySelector('.site-footer a[href="/privacy"]')),
+    skip: box(document.querySelector("[data-deck-skip]")),
+    signupText: signup ? signup.textContent.trim() : "",
+    loginText: login ? login.textContent.trim() : "",
+    lockupAlt: lockup ? lockup.getAttribute("alt") : "",
+    violations: window.__cspViolations || [],
+    errors: window.__pageErrors || [],
+  };
+})()
+"""
+
+
+_WELCOME_DRIVE_JS = """
+(async () => {
+  const waitFor = async (pred) => {
+    const start = performance.now();
+    while (performance.now() - start < 2000) {
+      if (pred()) return true;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    return false;
+  };
+  const root = document.querySelector("[data-welcome]");
+  const track = document.querySelector("[data-deck-track]");
+  const index = () => root.dataset.deckIndex;
+  const active = () => {
+    const dot = document.querySelector(".welcome-dot.is-active");
+    return dot ? dot.getAttribute("data-deck-dot") : "";
+  };
+  const origin = () => track.getBoundingClientRect().left;
+  const aligned = (n) => {
+    const slide = document.querySelectorAll("[data-deck-slide]")[n];
+    return Math.abs(slide.getBoundingClientRect().left - origin()) < 4;
+  };
+  const box = (el) => {
+    const rect = el.getBoundingClientRect();
+    return {
+      top: rect.top,
+      left: rect.left,
+      right: rect.right,
+      bottom: rect.bottom,
+      width: rect.width,
+      height: rect.height,
+    };
+  };
+  document.querySelector("[data-deck-next]").click();
+  const nextOk = await waitFor(() => index() === "1" && aligned(1) && active() === "1");
+  document.querySelector('[data-deck-dot="3"]').click();
+  const dotOk = await waitFor(() => index() === "3" && aligned(3) && active() === "3");
+  const slide = document.querySelectorAll("[data-deck-slide]")[3];
+  const tall = {
+    art: box(slide.querySelector(".welcome-art")),
+    heading: box(slide.querySelector("h1")),
+    sub: box(slide.querySelector(".welcome-sub")),
+    plans: box(slide.querySelector(".welcome-plans")),
+    dots: box(document.querySelector(".welcome-dots")),
+    signup: box(document.querySelector('.welcome-dock a[href="/signup"]')),
+    login: box(document.querySelector('.welcome-dock a[href="/login"]')),
+  };
+  track.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  track.scrollTo({ left: track.clientWidth * 2, behavior: "auto" });
+  const swipeOk = await waitFor(() => index() === "2" && aligned(2) && active() === "2");
+  document.querySelector('[data-deck-dot="0"]').click();
+  await waitFor(() => index() === "0" && aligned(0));
+  document.querySelector("[data-deck-skip]").click();
+  const skipOk = await waitFor(() => index() === "3" && aligned(3) && active() === "3");
+  document.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })
+  );
+  const keyOk = await waitFor(() => index() === "2" && aligned(2));
+  const pill = document.querySelector(".welcome-dot.is-active");
+  const idle = document.querySelector(".welcome-dot:not(.is-active)");
+  return {
+    nextOk,
+    dotOk,
+    swipeOk,
+    skipOk,
+    keyOk,
+    index: index(),
+    active: active(),
+    tall,
+    activeWidth: parseFloat(getComputedStyle(pill, "::before").width),
+    idleWidth: parseFloat(getComputedStyle(idle, "::before").width),
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+    innerHeight: window.innerHeight,
+    violations: window.__cspViolations || [],
+    errors: window.__pageErrors || [],
+  };
+})()
+"""
+
+
+def _assert_welcome_fit(measurement: dict, width: int, height: int) -> None:
+    assert measurement["js"] is True
+    assert measurement["slides"] == 4
+    assert measurement["index"] == "0"
+    assert measurement["signupText"] == "Create account"
+    assert measurement["loginText"] == "Log in"
+    assert measurement["lockupAlt"] == "INCHQUOTE"
+    assert measurement["violations"] == [], measurement["violations"]
+    assert measurement["errors"] == [], measurement["errors"]
+    assert measurement["scrollWidth"] <= measurement["innerWidth"], measurement
+    assert measurement["scrollHeight"] <= measurement["innerHeight"] + 1, measurement
+    assert measurement["innerWidth"] == width
+    assert measurement["innerHeight"] == height
+    assert measurement["activeWidth"] > measurement["idleWidth"] + 8
+    assert measurement["activeColor"] == "rgb(194, 98, 45)"
+    assert measurement["track"]["width"] <= 520.5
+    center = (measurement["track"]["left"] + measurement["track"]["right"]) / 2
+    assert abs(center - width / 2) < 24, measurement["track"]
+    names = (
+        "art",
+        "heading",
+        "dots",
+        "signup",
+        "login",
+        "lockup",
+        "toggle",
+        "privacy",
+        "skip",
+        "prev",
+        "next",
+    )
+    for name in names:
+        _assert_box_in_view(measurement[name], measurement, name)
+    assert measurement["art"]["bottom"] <= measurement["heading"]["top"] + 1
+    assert measurement["heading"]["bottom"] <= measurement["dots"]["top"]
+    assert measurement["dots"]["bottom"] <= measurement["signup"]["top"] + 1
+    assert measurement["signup"]["bottom"] <= measurement["login"]["top"] + 1
+    assert measurement["login"]["bottom"] <= measurement["privacy"]["top"] + 1
+    assert measurement["lockup"]["width"] >= 120
+    assert measurement["lockup"]["height"] >= 28
+    assert measurement["toggle"]["width"] >= 44
+    assert measurement["toggle"]["height"] >= 44
+    assert measurement["toggle"]["left"] >= measurement["lockup"]["right"] - 1
+    assert measurement["signup"]["width"] > 280
+    assert abs(measurement["signup"]["width"] - measurement["login"]["width"]) < 2
+    if width >= 960:
+        assert measurement["prev"]["right"] < measurement["track"]["left"]
+        assert measurement["next"]["left"] > measurement["track"]["right"]
+    else:
+        assert measurement["prev"]["right"] <= measurement["dots"]["left"] + 1
+        assert measurement["next"]["left"] >= measurement["dots"]["right"] - 1
+
+
+def test_welcome_carousel_fits_and_advances(live_app: str, chrome_debugger: str) -> None:
+    async def run() -> None:
+        async with _ChromePage(chrome_debugger) as page:
+            await page.call(
+                "Page.addScriptToEvaluateOnNewDocument",
+                {
+                    "source": (
+                        "window.__cspViolations = [];"
+                        "window.__pageErrors = [];"
+                        "document.addEventListener('securitypolicyviolation', (event) => {"
+                        "window.__cspViolations.push("
+                        "event.violatedDirective + ' ' + event.blockedURI);"
+                        "});"
+                        "window.addEventListener('error', (event) => {"
+                        "window.__pageErrors.push(String(event.message || 'error'));"
+                        "});"
+                    )
+                },
+            )
+            for width, height in ((375, 812), (1280, 800)):
+                await page.set_width(width, height)
+                await page.set_page_script(True)
+                await page.open(f"{live_app}/")
+                fit = await page.evaluate(_WELCOME_FIT_JS)
+                assert isinstance(fit, dict)
+                _assert_welcome_fit(fit, width, height)
+                driven = await page.evaluate(_WELCOME_DRIVE_JS)
+                assert isinstance(driven, dict)
+                assert driven["nextOk"] is True, driven
+                assert driven["dotOk"] is True, driven
+                assert driven["swipeOk"] is True, driven
+                assert driven["skipOk"] is True, driven
+                assert driven["keyOk"] is True, driven
+                assert driven["index"] == "2"
+                assert driven["active"] == "2"
+                assert driven["activeWidth"] > driven["idleWidth"] + 8
+                assert driven["scrollWidth"] <= driven["innerWidth"]
+                assert driven["violations"] == []
+                assert driven["errors"] == []
+                tall = driven["tall"]
+                for name in ("art", "heading", "sub", "plans", "dots", "signup", "login"):
+                    _assert_box_in_view(tall[name], driven, name)
+                assert tall["plans"]["bottom"] <= tall["dots"]["top"] + 1
+                assert tall["heading"]["bottom"] <= tall["sub"]["top"] + 1
+                assert tall["login"]["bottom"] <= driven["innerHeight"]
+
+    asyncio.run(run())

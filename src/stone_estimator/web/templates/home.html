@@ -1,35 +1,158 @@
 {% extends "base.html" %}
 {% block title %}{{ app_name }}{% endblock %}
 {% block content %}
-  <div class="onboard">
-    <section class="onboard-card" aria-labelledby="onboard-heading">
-      {% include "onboard_lockup.html" %}
-      <h1 id="onboard-heading">Quote faster. Win more jobs.</h1>
-      <p class="lede">Countertop &amp; stone estimating built for shops.</p>
-      {% set onboard_detail = true %}
-      {% include "onboard_steps.html" %}
-      <form class="onboard-form" method="get" action="/signup">
-        <label for="shop_name">Shop name</label>
-        <input id="shop_name" name="shop_name" type="text" autocomplete="organization" maxlength="200">
-        <label for="email">Work email</label>
-        <input id="email" name="email" type="email" autocomplete="username" maxlength="320">
-        <div class="action-row">
-          <button class="button button-primary" type="submit">Start free shop setup</button>
+  <div class="welcome" data-welcome>
+    <section class="welcome-stage" aria-roledescription="carousel" aria-label="Welcome to {{ app_name }}">
+      <p class="welcome-status" data-deck-status aria-live="polite">Slide 1 of 4</p>
+      <div class="welcome-top">
+        <a class="welcome-skip" href="#welcome-slide-4" data-deck-skip>Skip</a>
+      </div>
+      <div class="welcome-frame">
+        <div class="welcome-track" data-deck-track tabindex="0" aria-label="Onboarding slides">
+          <article class="welcome-slide" id="welcome-slide-1" data-deck-slide role="tabpanel" aria-labelledby="welcome-tab-1">
+            <div class="welcome-art">
+              <svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+                <defs>
+                  <pattern id="iq-grid-welcome" width="20" height="20" patternUnits="userSpaceOnUse">
+                    <path d="M20 0H0V20" fill="none" stroke="#D9D6CF" stroke-opacity="0.18" stroke-width="1"/>
+                  </pattern>
+                  <radialGradient id="iq-glow-welcome" cx="50%" cy="48%" r="50%">
+                    <stop offset="0%" stop-color="#C2622D" stop-opacity="0.42"/>
+                    <stop offset="58%" stop-color="#C2622D" stop-opacity="0.08"/>
+                    <stop offset="100%" stop-color="#C2622D" stop-opacity="0"/>
+                  </radialGradient>
+                </defs>
+                <rect width="320" height="200" fill="url(#iq-grid-welcome)"/>
+                <ellipse cx="160" cy="100" rx="96" ry="74" fill="url(#iq-glow-welcome)"/>
+                <rect x="16" y="12" width="288" height="176" fill="none" stroke="#D9D6CF" stroke-opacity="0.28" stroke-width="1"/>
+                <path d="M16 36V12H40" fill="none" stroke="#C2622D" stroke-width="1.75"/>
+                <path d="M280 12H304V36" fill="none" stroke="#C2622D" stroke-width="1.75"/>
+                <path d="M16 164V188H40" fill="none" stroke="#D9D6CF" stroke-width="1.5"/>
+                <path d="M280 188H304V164" fill="none" stroke="#D9D6CF" stroke-width="1.5"/>
+                <g transform="translate(101 42) scale(1.84)">
+                  <path fill="#F5F4F0" fill-rule="evenodd" d="M11 0L53 0L64 11L64 53L53 64L11 64L0 53L0 11Z M15 11.5H49V13.5H15Z M15 13.5H16.5V17.5H15Z M20.5 13.5H22V16H20.5Z M26 13.5H27.5V16H26Z M31.5 13.5H33V17.5H31.5Z M37 13.5H38.5V16H37Z M42.5 13.5H44V16H42.5Z M46.5 13.5H48V17.5H46.5Z M15 21H22.5V52H15Z M27 21H49V52H27Z M33 27H43V46H33Z"/>
+                  <path fill="#C2622D" d="M42 45L47.5 50.5L54 57L48.5 60Z"/>
+                </g>
+              </svg>
+            </div>
+            <div class="welcome-copy">
+              <h1 id="welcome-heading-1">Quote faster. Win more jobs.</h1>
+              <p class="welcome-sub">Countertop &amp; stone estimating built for shops.</p>
+            </div>
+          </article>
+          <article class="welcome-slide" id="welcome-slide-2" data-deck-slide role="tabpanel" aria-labelledby="welcome-tab-2">
+            <div class="welcome-art">
+              <svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+                <defs>
+                  <pattern id="iq-grid-takeoff" width="20" height="20" patternUnits="userSpaceOnUse">
+                    <path d="M20 0H0V20" fill="none" stroke="#D9D6CF" stroke-opacity="0.12" stroke-width="1"/>
+                  </pattern>
+                </defs>
+                <rect width="320" height="200" fill="url(#iq-grid-takeoff)"/>
+                <path d="M32 48H176V100H108V176H32Z" fill="#232320" stroke="#D9D6CF" stroke-width="1.75"/>
+                <rect x="50" y="64" width="48" height="20" fill="none" stroke="#C2622D" stroke-width="1.5"/>
+                <rect x="196" y="104" width="96" height="52" fill="#232320" stroke="#D9D6CF" stroke-width="1.75"/>
+                <rect x="230" y="116" width="28" height="22" fill="none" stroke="#C2622D" stroke-width="1.5"/>
+                <line x1="32" y1="34" x2="78" y2="34" stroke="#C2622D" stroke-width="1.25"/>
+                <line x1="136" y1="34" x2="176" y2="34" stroke="#C2622D" stroke-width="1.25"/>
+                <line x1="32" y1="29" x2="32" y2="39" stroke="#C2622D" stroke-width="1.25"/>
+                <line x1="176" y1="29" x2="176" y2="39" stroke="#C2622D" stroke-width="1.25"/>
+                <line x1="32" y1="34" x2="32" y2="48" stroke="#D9D6CF" stroke-opacity="0.7" stroke-width="1"/>
+                <line x1="176" y1="34" x2="176" y2="48" stroke="#D9D6CF" stroke-opacity="0.7" stroke-width="1"/>
+                <text x="107" y="30" text-anchor="middle" fill="#C2622D" font-family="Inter, sans-serif" font-size="15" font-weight="600">126″</text>
+                <text x="142" y="82" text-anchor="middle" fill="#C2622D" font-family="Inter, sans-serif" font-size="14" font-weight="600">25.5″</text>
+                <text x="244" y="186" text-anchor="middle" fill="#C2622D" font-family="Inter, sans-serif" font-size="14" font-weight="600">48″ × 30″</text>
+                <rect x="196" y="48" width="96" height="32" fill="#232320" stroke="#C2622D" stroke-width="1.5"/>
+                <text x="244" y="69" text-anchor="middle" fill="#C2622D" font-family="Inter, sans-serif" font-size="16" font-weight="600">42 sq ft</text>
+              </svg>
+            </div>
+            <div class="welcome-copy">
+              <h1 id="welcome-heading-2">Price any kitchen in 60 seconds.</h1>
+              <p class="welcome-sub">Add countertops, islands, cutouts, and edges right from your phone.</p>
+            </div>
+          </article>
+          <article class="welcome-slide" id="welcome-slide-3" data-deck-slide role="tabpanel" aria-labelledby="welcome-tab-3">
+            <div class="welcome-art">
+              <svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+                <defs>
+                  <radialGradient id="iq-glow-quote" cx="50%" cy="55%" r="55%">
+                    <stop offset="0%" stop-color="#C2622D" stop-opacity="0.22"/>
+                    <stop offset="100%" stop-color="#C2622D" stop-opacity="0"/>
+                  </radialGradient>
+                </defs>
+                <ellipse cx="160" cy="108" rx="130" ry="80" fill="url(#iq-glow-quote)"/>
+                <rect x="148" y="20" width="150" height="112" fill="#232320" stroke="#C2622D" stroke-width="1.75"/>
+                <text x="248" y="46" fill="#D9D6CF" font-family="Barlow Condensed, sans-serif" font-size="16" font-weight="800">BEST</text>
+                <rect x="86" y="40" width="150" height="112" fill="#232320" stroke="#D9D6CF" stroke-width="1.5"/>
+                <text x="182" y="72" fill="#D9D6CF" font-family="Barlow Condensed, sans-serif" font-size="15" font-weight="800">BETTER</text>
+                <rect x="24" y="60" width="150" height="112" fill="#F5F4F0" stroke="#D9D6CF" stroke-width="1.5"/>
+                <text x="38" y="86" fill="#161616" font-family="Barlow Condensed, sans-serif" font-size="20" font-weight="800">GOOD</text>
+                <line x1="38" y1="98" x2="156" y2="98" stroke="#D9D6CF" stroke-width="1.25"/>
+                <line x1="38" y1="114" x2="132" y2="114" stroke="#232320" stroke-opacity="0.35" stroke-width="2"/>
+                <line x1="38" y1="128" x2="146" y2="128" stroke="#232320" stroke-opacity="0.28" stroke-width="2"/>
+                <line x1="38" y1="142" x2="112" y2="142" stroke="#232320" stroke-opacity="0.22" stroke-width="2"/>
+                <rect x="196" y="146" width="78" height="30" fill="#A04E22"/>
+                <text x="235" y="167" text-anchor="middle" fill="#FFFFFF" font-family="Barlow Condensed, sans-serif" font-size="16" font-weight="800">PDF</text>
+              </svg>
+            </div>
+            <div class="welcome-copy">
+              <h1 id="welcome-heading-3">Good, Better, Best PDF quotes.</h1>
+              <p class="welcome-sub">Send clean, shop-branded estimates customers can approve on the spot.</p>
+            </div>
+          </article>
+          <article class="welcome-slide" id="welcome-slide-4" data-deck-slide role="tabpanel" aria-labelledby="welcome-tab-4">
+            <div class="welcome-art">
+              <svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+                <defs>
+                  <radialGradient id="iq-glow-safety" cx="42%" cy="50%" r="48%">
+                    <stop offset="0%" stop-color="#C2622D" stop-opacity="0.4"/>
+                    <stop offset="70%" stop-color="#C2622D" stop-opacity="0"/>
+                  </radialGradient>
+                </defs>
+                <ellipse cx="136" cy="104" rx="84" ry="70" fill="url(#iq-glow-safety)"/>
+                <g transform="translate(176 86) rotate(-14)">
+                  <rect width="118" height="70" fill="#232320" stroke="#D9D6CF" stroke-width="1.5"/>
+                  <path d="M8 48 L46 10 M22 62 L74 14 M44 66 L102 18" fill="none" stroke="#D9D6CF" stroke-opacity="0.55" stroke-width="1.25"/>
+                  <path d="M14 24 L40 12" fill="none" stroke="#C2622D" stroke-width="1.5"/>
+                </g>
+                <path d="M132 28 L196 54 V112 C196 150 132 180 132 180 C132 180 68 150 68 112 V54 Z" fill="#232320" stroke="#D9D6CF" stroke-width="1.75"/>
+                <path d="M132 44 L180 64 V110 C180 140 132 164 132 164 C132 164 84 140 84 110 V64 Z" fill="none" stroke="#C2622D" stroke-width="1.25"/>
+                <path d="M108 108 L126 126 L160 88" fill="none" stroke="#C2622D" stroke-width="3.5" stroke-linecap="square" stroke-linejoin="miter"/>
+              </svg>
+            </div>
+            <div class="welcome-copy">
+              <h1 id="welcome-heading-4">Private rates. Built-in safety.</h1>
+              <p class="welcome-sub">Your price book stays locked to your shop, with natural stone focus and Quartz disclosure built in.</p>
+              <p class="welcome-plans"><span class="iq-num">$29/mo Shop Pro</span> · <span class="iq-num">$4.99 Single-Quote Pass</span></p>
+            </div>
+          </article>
         </div>
-        <p class="fine"><a href="/signup">Create account / Sign up</a></p>
-      </form>
-      <div class="onboard-return">
-        <p class="fine">Already running a shop on {{ app_name }}?</p>
-        <p class="onboard-return-links">
-          <a class="button" href="/login">Sign in to your shop</a>
-          <a href="/forgot-password">Forgot password?</a>
-        </p>
+      </div>
+      <div class="welcome-nav">
+        <button class="welcome-chevron welcome-chevron-prev" type="button" data-deck-prev aria-label="Previous slide" disabled>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>
+          </svg>
+        </button>
+        <div class="welcome-dots" role="tablist" aria-label="Choose a slide">
+          <button class="welcome-dot is-active" type="button" role="tab" id="welcome-tab-1" data-deck-dot="0" aria-selected="true" aria-controls="welcome-slide-1" aria-label="Welcome" tabindex="0"></button>
+          <button class="welcome-dot" type="button" role="tab" id="welcome-tab-2" data-deck-dot="1" aria-selected="false" aria-controls="welcome-slide-2" aria-label="60-second takeoff" tabindex="-1"></button>
+          <button class="welcome-dot" type="button" role="tab" id="welcome-tab-3" data-deck-dot="2" aria-selected="false" aria-controls="welcome-slide-3" aria-label="Branded PDF quotes" tabindex="-1"></button>
+          <button class="welcome-dot" type="button" role="tab" id="welcome-tab-4" data-deck-dot="3" aria-selected="false" aria-controls="welcome-slide-4" aria-label="Private and safety" tabindex="-1"></button>
+        </div>
+        <button class="welcome-chevron welcome-chevron-next" type="button" data-deck-next aria-label="Next slide">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <path d="M9.5 5.5 16 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>
+          </svg>
+        </button>
       </div>
     </section>
-    <ul class="trust-strip">
-      <li>Natural stone &amp; quartz estimating (built-in Quartz silica, heat &amp; chemical disclosure)</li>
-      <li>Branded shop PDF quotes in under 60 seconds</li>
-      <li>Private shop price book — your rates stay locked to your account</li>
-    </ul>
+    <div class="welcome-dock">
+      <a class="button button-primary" href="/signup">Create account</a>
+      <a class="button welcome-login" href="/login">Log in</a>
+    </div>
   </div>
+{% endblock %}
+{% block scripts %}
+  <script src="{{ url_for('static', path='onboard.js') }}"></script>
 {% endblock %}
