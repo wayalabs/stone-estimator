@@ -576,12 +576,22 @@ input::placeholder { color: #6f665e; }
 
 .js .piece.is-collapsed .piece-actions {
   flex-wrap: nowrap;
+  align-items: center;
+}
+
+.js .piece.is-collapsed .piece-actions .button {
+  min-height: 36px;
+  height: 36px;
+  padding: 0 12px;
+  line-height: 1;
 }
 
 .piece-summary-text {
   margin: 0;
   min-width: 0;
   font-weight: 600;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .js .piece.is-collapsed .piece-actions { margin-top: 0; }
@@ -592,12 +602,13 @@ input::placeholder { color: #6f665e; }
 
 .size-note {
   margin-top: 12px;
-  padding: 12px 14px 14px;
+  padding: 12px 14px 16px;
   border-radius: 12px;
   background: var(--bg-deep);
   line-height: 1.45;
   overflow: visible;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .extras { list-style: none; margin: 8px 0 0; padding: 0; }
@@ -724,6 +735,13 @@ h2:focus:not(:focus-visible) {
   .site-nav { gap: 10px; }
   .header-row { flex-wrap: wrap; }
   :root { --header-offset: calc(108px + env(safe-area-inset-top)); }
+  .js .piece.is-collapsed .piece-summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .js .piece.is-collapsed .piece-actions {
+    justify-content: flex-end;
+  }
   .hero-actions .button { width: 100%; }
   .button { white-space: normal; }
 }
