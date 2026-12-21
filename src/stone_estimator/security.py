@@ -32,7 +32,8 @@ CONTENT_SECURITY_POLICY = (
 PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=()"
 HSTS_VALUE = "max-age=31536000; includeSubDomains"
 
-_SENSITIVE_PREFIXES = ("/login", "/quotes", "/v1/quotes")
+_SENSITIVE_PREFIXES = ("/login", "/quotes", "/v1/quotes", "/forgot-password", "/reset-password")
+_RESET_PREFIXES = ("/forgot-password", "/reset-password")
 
 
 def _https(request: Request) -> bool:
@@ -46,10 +47,18 @@ def _sensitive(path: str) -> bool:
     return path == "/login" or path.startswith(_SENSITIVE_PREFIXES)
 
 
+def _reset_page(path: str) -> bool:
+    return path.startswith(_RESET_PREFIXES)
+
+
 def apply_security_headers(request: Request, response: Response) -> Response:
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
-    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    # Reset links carry ?token=. no-referrer keeps that query off Referer.
+    if _reset_page(request.url.path):
+        response.headers["Referrer-Policy"] = "no-referrer"
+    else:
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = PERMISSIONS_POLICY
     response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
     settings = get_settings()

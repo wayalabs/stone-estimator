@@ -25,7 +25,16 @@ CSS = (REPO_ROOT / "src" / "stone_estimator" / "web" / "static" / "app.css").rea
 )
 
 LAYOUT_WIDTHS = (360, 375, 390, 1280)
-LAYOUT_PATHS = ("/", "/estimate", "/login", "/quotes", "/quotes/1", "/privacy")
+LAYOUT_PATHS = (
+    "/",
+    "/estimate",
+    "/login",
+    "/forgot-password",
+    "/reset-password",
+    "/quotes",
+    "/quotes/1",
+    "/privacy",
+)
 LEGEND_INSET_PX = 8
 
 _MEASURE_JS = """

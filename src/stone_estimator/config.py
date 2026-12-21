@@ -66,6 +66,12 @@ class Settings(BaseSettings):
     session_secret: str | None = None
     # Failed or attempted shop sign-ins per client address per minute, per process.
     login_rate_limit: int = Field(default=10, ge=0)
+    # Resend API key for password-reset mail. Empty disables sending. Never commit a value.
+    resend_api_key: str | None = None
+    # From address for password-reset mail, e.g. Stone Estimator <no-reply@wayalabs.com>.
+    email_from: str | None = None
+    # Public origin used in reset links. Empty falls back to the validated request origin.
+    public_base_url: str | None = None
     # TODO: LLM provider settings and storage bucket once those layers exist.
 
     @property
@@ -103,6 +109,9 @@ class Settings(BaseSettings):
         "client_ip_header",
         "privacy_contact",
         "session_secret",
+        "resend_api_key",
+        "email_from",
+        "public_base_url",
         mode="before",
     )
     @classmethod
@@ -136,6 +145,22 @@ class Settings(BaseSettings):
         if value is None or (isinstance(value, str) and not value.strip()):
             return "stone_estimator_app"
         return require_ident(str(value))
+
+    @field_validator("public_base_url")
+    @classmethod
+    def _public_base_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        from urllib.parse import urlparse
+
+        parsed = urlparse(value.strip())
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise ValueError("public_base_url must be an http or https origin")
+        if parsed.username or parsed.password or parsed.query or parsed.fragment:
+            raise ValueError("public_base_url must be an http or https origin")
+        if parsed.path not in {"", "/"}:
+            raise ValueError("public_base_url must be an http or https origin")
+        return f"{parsed.scheme}://{parsed.netloc}"
 
 
 def _is_data_dir(path: Path) -> bool:

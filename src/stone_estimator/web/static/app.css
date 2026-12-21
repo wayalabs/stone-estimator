@@ -636,6 +636,14 @@ input::placeholder { color: #6f665e; }
 }
 .errors h2 { font-size: 1.2rem; }
 
+.notice {
+  background: var(--better);
+  color: var(--ink);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  margin-top: 18px;
+}
+
 .result, .save {
   background: var(--paper);
   border-radius: 22px;

@@ -17,10 +17,12 @@ def _client(**settings: object) -> TestClient:
     return TestClient(app)
 
 
-def _assert_security_headers(response) -> None:
+def _assert_security_headers(
+    response, *, referrer_policy: str = "strict-origin-when-cross-origin"
+) -> None:
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["x-frame-options"] == "DENY"
-    assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert response.headers["referrer-policy"] == referrer_policy
     assert "camera=()" in response.headers["permissions-policy"]
     assert "microphone=()" in response.headers["permissions-policy"]
     assert "geolocation=()" in response.headers["permissions-policy"]
@@ -60,10 +62,24 @@ def test_hsts_is_set_on_https_and_in_production(monkeypatch: pytest.MonkeyPatch)
     assert hosted.headers["strict-transport-security"].startswith("max-age=31536000")
 
 
+def test_password_reset_pages_hide_the_token_from_referrers() -> None:
+    client = _client()
+    forgot = client.get("/forgot-password")
+    reset = client.get("/reset-password")
+    assert forgot.status_code == 200
+    assert reset.status_code == 400
+    _assert_security_headers(forgot, referrer_policy="no-referrer")
+    _assert_security_headers(reset, referrer_policy="no-referrer")
+    assert forgot.headers["cache-control"] == "no-store"
+    assert reset.headers["cache-control"] == "no-store"
+
+
 def test_auth_and_quote_routes_are_not_cached(shop) -> None:  # noqa: F811
     client, _keys = shop
     login = client.get("/login")
     assert login.headers["cache-control"] == "no-store"
+    forgot = client.get("/forgot-password")
+    assert forgot.headers["cache-control"] == "no-store"
     denied = client.get("/quotes", follow_redirects=False)
     assert denied.headers["cache-control"] == "no-store"
     api = client.get("/v1/quotes")
